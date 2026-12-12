@@ -69,7 +69,7 @@
             <div class="col-12 proto-fields" id="mqtt-fields">
               <label class="form-label">Topic MQTT *</label>
               <input class="form-control" id="mqtt_topic" placeholder="ex: iot/devices/1/telemetry" />
-              <div class="form-text">Topic sur lequel le backend s'abonne pour recevoir les mesures.</div>
+              <div class="form-text">Topic sur lequel le backend s'abonne pour recevoir les mesures (pris en compte immédiatement, sans redémarrage). Astuce : <code>iot/devices/{id}/telemetry</code> — <code>{id}</code> est remplacé automatiquement par le numéro de l'appareil.</div>
             </div>
 
             <div class="col-12 proto-fields d-none" id="http-fields">
@@ -97,9 +97,13 @@
 <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
 <script src="/ui/js/api.js"></script>
 <script>
+// Page Formulaire : sert à CRÉER un appareil, ou à le MODIFIER si l'adresse
+// contient ?id=5 (ex : device-form.html?id=5).
 const params = new URLSearchParams(window.location.search);
-const deviceId = params.get('id');
+const deviceId = params.get('id'); // null = mode création
 
+// Formulaire "dynamique" : affiche seulement les champs du protocole choisi
+// (topic pour MQTT, URL pour HTTP, ressource pour CoAP)
 function updateProtocolFields() {
   const proto = document.getElementById('protocol').value;
   document.querySelectorAll('.proto-fields').forEach(el => el.classList.add('d-none'));
@@ -109,6 +113,7 @@ function updateProtocolFields() {
 }
 document.getElementById('protocol').addEventListener('change', updateProtocolFields);
 
+// En mode modification : pré-remplit le formulaire avec l'appareil existant
 async function loadDevice() {
   if (!deviceId) { updateProtocolFields(); return; }
   document.getElementById('form-title').textContent = `Modifier l'appareil #${deviceId}`;
@@ -124,8 +129,9 @@ async function loadDevice() {
   updateProtocolFields();
 }
 
+// Envoi du formulaire : POST (création) ou PUT (modification)
 document.getElementById('device-form').addEventListener('submit', async (e) => {
-  e.preventDefault();
+  e.preventDefault(); // empêche le rechargement de la page
   const proto = document.getElementById('protocol').value;
   const body = {
     name: document.getElementById('name').value.trim(),
@@ -138,6 +144,7 @@ document.getElementById('device-form').addEventListener('submit', async (e) => {
     coap_resource: document.getElementById('coap_resource').value.trim() || null,
   };
   // client-side minimal validation
+  // (première vérification dans le navigateur ; le backend revérifie toujours)
   if (!body.name || !body.device_type) return showAlert('msg', 'Nom et type sont requis.');
   if (proto === 'MQTT' && !body.mqtt_topic) return showAlert('msg', 'Le topic MQTT est requis.');
   if (proto === 'COAP' && !body.coap_resource) return showAlert('msg', 'La ressource CoAP est requise.');

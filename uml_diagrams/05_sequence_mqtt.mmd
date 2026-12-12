@@ -1,0 +1,46 @@
+---
+title: 5. Diagramme de séquence — ingestion MQTT
+---
+sequenceDiagram
+    autonumber
+    participant D as Appareil / mqtt_device.py
+    participant B as Broker Mosquitto<br/>(Docker)
+    participant M as MQTTManager<br/>(thread paho)
+    participant DS as device_service
+    participant A as MQTTAdapter
+    participant MS as measurement_service
+    participant AS as alert_service
+    participant DB as SQLite
+
+    Note over M,B: Au démarrage (et à chaque reconnexion)
+    M->>B: CONNECT
+    B-->>M: CONNACK
+    M->>B: SUBSCRIBE iot/devices/+/telemetry (abonnement générique)
+    M->>DS: appareils MQTT actifs
+    M->>B: SUBSCRIBE aux topics personnalisés NON couverts<br/>par l'abonnement générique (anti-doublon)
+
+    Note over M,DB: Configuration à chaud : après création / modification / suppression<br/>d'un appareil, l'API appelle refresh_subscriptions()<br/>→ SUBSCRIBE aux nouveaux topics, UNSUBSCRIBE des topics abandonnés
+
+    D->>B: PUBLISH iot/devices/1/telemetry<br/>{"temperature": 25.4, "timestamp": "..."}
+    B->>M: message (une seule copie)
+    M->>DS: get_device_by_mqtt_topic(topic)
+    DS->>DB: SELECT device WHERE mqtt_topic = topic AND protocol = MQTT
+    DB-->>DS: Device ou rien
+    alt aucun appareil MQTT actif pour ce topic
+        M->>M: log "ignoré" (pas de réponse : MQTT est sans retour)
+    else appareil trouvé et actif
+        M->>A: parse_message(payload)
+        alt JSON invalide / pas UTF-8
+            A-->>M: ValueError → log + rollback
+        else JSON valide
+            A-->>M: dict
+            M->>MS: ingest_measurements(db, device, payload, "MQTT")
+            MS->>MS: normalize_payload()
+            loop pour chaque mesure
+                MS->>DB: INSERT measurement
+                MS->>AS: evaluate_measurement(mesure)
+                AS->>DB: créer / résoudre l'alerte si besoin
+            end
+            MS->>DB: COMMIT
+        end
+    end

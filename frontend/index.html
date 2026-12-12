@@ -31,7 +31,10 @@
       <h1 class="h3 mb-1">Dashboard</h1>
       <div class="small-muted">Vue globale de la plateforme IoT (MQTT / HTTP / CoAP)</div>
     </div>
-    <button class="btn btn-outline-primary btn-sm" id="refresh-btn">Rafraîchir</button>
+    <div class="d-flex align-items-center gap-3">
+      <div class="form-check form-switch mb-0"><input class="form-check-input" type="checkbox" id="auto-refresh" checked><label class="form-check-label small" for="auto-refresh">Actualisation auto (5 s)</label></div>
+      <button class="btn btn-outline-primary btn-sm" id="refresh-btn">Rafraîchir</button>
+    </div>
   </div>
 
   <div id="msg"></div>
@@ -76,7 +79,9 @@
 <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
 <script src="/ui/js/api.js"></script>
 <script>
-let protocolChart;
+// Page Dashboard : affiche les 4 compteurs, le graphique par protocole et les
+// dernières mesures. Tout vient de l'API /api/v1/dashboard/summary (aucune donnée inventée).
+let protocolChart; // le graphique Chart.js (on le détruit avant de le redessiner)
 async function loadDashboard() {
   try {
     const s = await apiFetch('/dashboard/summary');
@@ -85,6 +90,7 @@ async function loadDashboard() {
     document.getElementById('stat-measures').textContent = s.total_measurements;
     document.getElementById('stat-alerts').textContent = s.active_alerts;
 
+    // Graphique en anneau : nombre de mesures reçues par protocole
     const labels = ['MQTT', 'HTTP', 'COAP'];
     const values = labels.map(l => (s.measurements_by_protocol && s.measurements_by_protocol[l]) || 0);
     const hasData = values.some(v => v > 0);
@@ -94,9 +100,10 @@ async function loadDashboard() {
     protocolChart = new Chart(ctx, {
       type: 'doughnut',
       data: { labels, datasets: [{ data: values, backgroundColor: ['#198754', '#0d6efd', '#6f42c1'] }] },
-      options: { responsive: true, plugins: { legend: { position: 'bottom' } } }
+      options: { responsive: true, animation: false, plugins: { legend: { position: 'bottom' } } }
     });
 
+    // Tableau des dernières mesures (esc() protège l'affichage des textes)
     const tbody = document.getElementById('latest-body');
     if (!s.latest_measurements || s.latest_measurements.length === 0) {
       tbody.innerHTML = '<tr><td colspan="6" class="text-center p-3 text-muted">Aucune mesure</td></tr>';
@@ -115,9 +122,12 @@ async function loadDashboard() {
     showAlert('msg', e.message || 'Erreur de chargement du dashboard');
   }
 }
+// Bouton "Rafraîchir" + premier chargement à l'ouverture de la page
 document.getElementById('refresh-btn').addEventListener('click', () => { loadDashboard(); loadHealthBadge(); });
 loadHealthBadge();
 loadDashboard();
+// Actualisation automatique toutes les 5 s : les mesures des simulateurs apparaissent en direct
+setupAutoRefresh(() => { loadDashboard(); loadHealthBadge(); });
 </script>
 </body>
 </html>

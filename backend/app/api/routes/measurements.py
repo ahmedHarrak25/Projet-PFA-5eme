@@ -1,3 +1,11 @@
+# =============================================================================
+# routes/measurements.py — Consultation des mesures (utilisée par le monitoring)
+# -----------------------------------------------------------------------------
+#   GET /api/v1/measurements?device_id=2&metric=temperature&start=...&end=...&limit=100&offset=0
+#   GET /api/v1/measurements/latest?limit=20
+# Query(..., ge=1, le=1000) : FastAPI refuse (422) une valeur hors de [1, 1000].
+# =============================================================================
+
 from datetime import datetime
 from fastapi import APIRouter, Depends, Query
 from sqlalchemy.orm import Session
@@ -13,10 +21,10 @@ router = APIRouter(prefix="/measurements", tags=["measurements"])
 def list_measurements(
     device_id: int | None = Query(default=None),
     metric: str | None = Query(default=None),
-    start: datetime | None = Query(default=None),
-    end: datetime | None = Query(default=None),
-    limit: int = Query(default=100, ge=1, le=1000),
-    offset: int = Query(default=0, ge=0),
+    start: datetime | None = Query(default=None),  # début de période (date ISO)
+    end: datetime | None = Query(default=None),    # fin de période
+    limit: int = Query(default=100, ge=1, le=1000),  # nombre max de résultats
+    offset: int = Query(default=0, ge=0),            # nombre de résultats à sauter (pagination)
     db: Session = Depends(get_db),
 ):
     return measurement_service.list_measurements(

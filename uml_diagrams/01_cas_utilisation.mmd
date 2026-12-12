@@ -1,0 +1,36 @@
+---
+title: 1. Diagramme de cas d'utilisation
+---
+flowchart LR
+    admin(["👤 Administrateur<br/>(utilisateur de l'interface web)"])
+    dev(["📡 Appareil IoT<br/>(ou simulateur)"])
+
+    subgraph SYS["Plateforme IoT multiprotocole"]
+        direction TB
+        UC1(["Gérer les appareils<br/>(créer, modifier, activer/désactiver, supprimer)"])
+        UC2(["Configurer le protocole<br/>(topic MQTT / endpoint HTTP / ressource CoAP)"])
+        UC3(["Consulter le dashboard"])
+        UC4(["Surveiller les mesures<br/>(filtres appareil, métrique, période + graphique)"])
+        UC5(["Gérer les règles d'alerte<br/>(créer, modifier le seuil, activer/désactiver, supprimer)"])
+        UC6(["Consulter et résoudre les alertes"])
+        UC7(["Envoyer des mesures"])
+        UC7a(["via MQTT"])
+        UC7b(["via HTTP/REST"])
+        UC7c(["via CoAP"])
+        UC8(["Normaliser et stocker la mesure"])
+        UC9(["Évaluer les règles d'alerte"])
+    end
+
+    admin --- UC1
+    admin --- UC3
+    admin --- UC4
+    admin --- UC5
+    admin --- UC6
+    dev --- UC7
+
+    UC1 -. "«include»" .-> UC2
+    UC7a -. "«extend»" .-> UC7
+    UC7b -. "«extend»" .-> UC7
+    UC7c -. "«extend»" .-> UC7
+    UC7 -. "«include»" .-> UC8
+    UC8 -. "«include»" .-> UC9

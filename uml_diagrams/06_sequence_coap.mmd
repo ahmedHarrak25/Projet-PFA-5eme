@@ -1,0 +1,46 @@
+---
+title: 6. Diagramme de séquence — ingestion CoAP
+---
+sequenceDiagram
+    autonumber
+    participant D as Appareil / coap_device.py
+    participant S as DynamicCoAPSite<br/>(aiocoap, UDP 5683)
+    participant H as CoAPTelemetryResource
+    participant CM as CoAPManager
+    participant A as CoAPAdapter
+    participant MS as measurement_service
+    participant AS as alert_service
+    participant DB as SQLite
+
+    D->>S: CoAP POST coap://127.0.0.1:5683/iot/devices/3/telemetry<br/>{"co2": 600, "timestamp": "..."}
+    S->>S: routage : /iot/devices/{id}/telemetry<br/>ou ressource configurée en base
+    S->>H: render_post(request)
+    H->>CM: resolve_device(path)
+    CM->>DB: coap_resource exact, sinon id lu dans le chemin
+    DB-->>CM: Device ou rien
+    alt appareil inconnu
+        H-->>D: 4.04 Not Found
+    else protocole ≠ COAP
+        H-->>D: 4.00 Bad Request
+    else appareil désactivé
+        H-->>D: 4.03 Forbidden
+    else appareil CoAP actif
+        H->>A: parse_message(payload)
+        alt contenu illisible (pas UTF-8, pas JSON, valeur invalide)
+            A-->>H: ValueError
+            H-->>D: 4.00 Bad Request {"error": "..."}
+        else contenu valide
+            Note over H,MS: base SQLite synchrone → exécutée dans un thread<br/>(asyncio.to_thread) pour ne pas bloquer le serveur
+            H->>MS: ingest_measurements(db, device, payload, "COAP")
+            loop pour chaque mesure
+                MS->>DB: INSERT measurement
+                MS->>AS: evaluate_measurement(mesure)
+                AS->>DB: créer / résoudre l'alerte si besoin
+            end
+            MS->>DB: COMMIT
+            H-->>D: 2.01 Created {"status":"success", ...}
+        end
+    end
+    opt erreur inattendue
+        H-->>D: 5.00 Internal Server Error
+    end

@@ -1,0 +1,115 @@
+---
+title: 3. Diagramme de classes (modèle de données + services)
+---
+classDiagram
+    direction LR
+
+    class Device {
+        +int id
+        +str name
+        +str device_type
+        +str protocol  «MQTT | HTTP | COAP»
+        +str description
+        +bool is_active
+        +str mqtt_topic
+        +str http_endpoint_hint
+        +str coap_resource
+        +JSON metadata_json
+        +datetime created_at
+        +datetime updated_at
+    }
+    class Measurement {
+        +int id
+        +int device_id
+        +str metric
+        +float value
+        +str unit
+        +str protocol
+        +datetime measured_at
+        +datetime received_at
+    }
+    class AlertRule {
+        +int id
+        +int device_id
+        +str metric
+        +str operator  «gt | gte | lt | lte»
+        +float threshold
+        +str severity  «info | warning | critical»
+        +bool is_active
+        +datetime created_at
+    }
+    class Alert {
+        +int id
+        +int device_id
+        +int measurement_id
+        +int rule_id
+        +str metric
+        +float value
+        +float threshold
+        +str severity
+        +str message
+        +str status  «active | resolved»
+        +datetime created_at
+        +datetime resolved_at
+    }
+
+    Device "1" *-- "0..*" Measurement : produit
+    Device "1" *-- "0..*" AlertRule : surveillé par
+    Device "1" *-- "0..*" Alert : concerne
+    AlertRule "0..1" <-- "0..*" Alert : déclenchée par
+    Measurement "0..1" <-- "0..*" Alert : provoquée par
+
+    class ProtocolAdapter {
+        <<interface>>
+        +parse_message(raw_message, device_config) dict
+    }
+    class MQTTAdapter
+    class HTTPAdapter
+    class CoAPAdapter
+    ProtocolAdapter <|.. MQTTAdapter
+    ProtocolAdapter <|.. HTTPAdapter
+    ProtocolAdapter <|.. CoAPAdapter
+
+    class measurement_service {
+        <<service>>
+        +normalize_payload(payload, device, protocol) list
+        +ingest_measurements(db, device, payload, protocol) list~Measurement~
+        +list_measurements(db, device_id, metric, start, end, limit, offset)
+        +latest_measurements(db, limit)
+    }
+    class alert_service {
+        <<service>>
+        +evaluate_measurement(db, measurement) list~Alert~
+    }
+    class device_service {
+        <<service>>
+        +list_devices(db, protocol, is_active)
+        +get_device(db, id)
+        +get_device_by_mqtt_topic(db, topic)
+        +get_device_by_coap_resource(db, resource)
+        +create_device(db, payload)
+        +update_device(db, device, payload)
+        +delete_device(db, device)
+    }
+    class MQTTManager {
+        +bool connected
+        +start()
+        +stop()
+        +refresh_subscriptions()
+    }
+    class CoAPManager {
+        +bool running
+        +start()
+        +stop()
+        +resolve_device(db, path)
+    }
+
+    MQTTManager --> MQTTAdapter
+    CoAPManager --> CoAPAdapter
+    MQTTManager --> measurement_service
+    CoAPManager --> measurement_service
+    measurement_service --> alert_service
+    measurement_service ..> Measurement : crée
+    alert_service ..> Alert : crée / résout
+    alert_service ..> AlertRule : lit
+    device_service ..> Device : gère

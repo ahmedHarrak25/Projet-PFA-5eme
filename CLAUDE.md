@@ -1,7 +1,7 @@
 # CLAUDE.md — Contexte projet pour Claude (review / debug / extension)
 
 > Ce fichier décrit **en détail** le projet tel qu'il est implémenté dans ce dépôt, pour permettre à Claude de comprendre l'architecture, de reviewer le code, de corriger des bugs et d'ajouter des fonctionnalités sans casser les invariants.
-> Dernière mise à jour : 2026-12-10.
+> Dernière mise à jour : 2026-12-12.
 
 ---
 
@@ -36,9 +36,9 @@ Une **plateforme IoT locale (prototype PFA)** qui :
   - `GET /health` via app démarrée (lifespan/TestClient) : OK (`status=ok`, CoAP démarré).
   - Ingestion **HTTP** bout en bout : OK (2 mesures stockées, visibles API/dashboard).
   - Ingestion **CoAP** bout en bout (client aiocoap réel -> serveur CoAP) : OK (`2.01 Created`, 2 mesures stockées).
-- **Non vérifié en environnement réel ici** :
-  - Ingestion **MQTT** contre un broker Mosquitto réel (code prêt, client démarre sans crash si broker absent).
-  - Validation UI dans un navigateur + scénario alerte complet via UI.
+  - Ingestion **MQTT** contre Mosquitto 2 (conteneur Docker `pfa-mosquitto`, config `mosquitto-docker/`) : OK, 1 message = 1 mesure (bug de doublon corrigé), abonnements mis à jour à chaud.
+  - UI dans un navigateur (5 pages, création/édition règles, alerte, résolution, actualisation auto 5 s) : OK.
+- Diagrammes UML (7, Mermaid) : `uml_diagrams/` (sources `.mmd`, `index.html`, images SVG/PNG dans `images/`).
 - La DB de démo locale peut exister dans `data/iot_platform.db` (ignorée par git).
 
 ---
@@ -298,10 +298,12 @@ Fichier : `backend/app/services/alert_service.py`.
 ### 10.2 MQTT
 - **Manager** : `backend/app/services/mqtt_manager.py` (singleton `mqtt_manager`).
 - Client paho-mqtt v2 (`CallbackAPIVersion.VERSION2`), `connect_async` + `loop_start()` (thread réseau paho).
-- Au connect : subscribe wildcard `"{MQTT_TOPIC_PREFIX}/+/telemetry"` (défaut `iot/devices/+/telemetry`) + topics des devices MQTT actifs en DB.
-- `on_message` : parse JSON via `MQTTAdapter` ; résout le device par `mqtt_topic` exact, sinon fallback extraction `{id}` depuis le pattern `.../<id>/telemetry` ; vérifie protocole MQTT + actif ; appelle `ingest_measurements`.
+- Au connect : subscribe wildcard `"{MQTT_TOPIC_PREFIX}/+/telemetry"` (défaut `iot/devices/+/telemetry`) + topics personnalisés des devices MQTT actifs **non couverts par le wildcard** (sinon double abonnement = mesures en double).
+- `refresh_subscriptions()` est appelé au connect ET après chaque create/update/delete device (`api/routes/devices.py`, `_sync_mqtt`) : subscribe aux nouveaux topics, unsubscribe des topics abandonnés (set `_custom_topics` protégé par `_lock`).
+- `on_message` : parse JSON via `MQTTAdapter` ; résout le device **uniquement** par `mqtt_topic` exact (parmi les devices protocole MQTT ; plus de fallback par id) ; vérifie protocole MQTT + actif ; appelle `ingest_measurements`.
+- `{id}` dans `mqtt_topic` à la création est remplacé par l'id réel (comme pour HTTP/CoAP).
 - **Résilience** : exceptions loggées, DB rollback, pas de crash du backend ; déconnexion MQTT loggée (`connected=False`).
-- **Limite connue** : `refresh_subscriptions()` existe mais n'est pas appelé automatiquement lors d'un CRUD device (abonnement wildcard couvre le pattern par défaut ; un topic custom hors pattern peut nécessiter restart/refresh manuel).
+- **Limite connue** : si le broker est déconnecté lors d'un CRUD, la mise à jour des abonnements est faite au prochain connect (pas immédiatement) ; un `mqtt_topic` resté sur un device non-MQTT n'est pas vidé (sans effet : la recherche filtre par protocole).
 
 ### 10.3 CoAP
 - **Manager** : `backend/app/services/coap_server.py` (singleton `coap_manager`).
@@ -397,7 +399,7 @@ Voir `.env.example`. Variables clés :
 
 1. **Sync SQLAlchemy** (pas async) : simple/fiable avec SQLite. CoAP/MQTT appellent le code DB via thread (`asyncio.to_thread` côté CoAP ; callback thread paho côté MQTT).
 2. **Seed auto au démarrage** si table devices vide (3 devices : MQTT id/topic prévisibles, HTTP, COAP). Les IDs dépendent de l'état de la DB.
-3. **`refresh_subscriptions()` MQTT** non branché sur les événements CRUD ; le wildcard `iot/devices/+/telemetry` couvre le cas standard. Un topic custom hors ce pattern nécessite redémarrage (ou ajout d'un appel).
+3. **Dates** : colonne `DateTime` personnalisée (`db/models.py`, TypeDecorator) : stockage UTC naïf (compatible bases existantes), lecture UTC avec fuseau → l'API renvoie des dates avec `Z`/`+00:00` ; filtres `start/end` acceptent tout fuseau.
 4. **Pas d'endpoint `/api/v1/devices/{id}/measurements`** dédié (le filtrage via `/measurements?device_id=` existe). Écart mineur avec le guide.
 5. **CoAP bind** : défaut 127.0.0.1 pour éviter erreur any-address sur Windows/aiocoap. En déploiement LAN, mettre `COAP_HOST=0.0.0.0` (ou IP) et tester.
 6. **Pas d'auth** (ni HTTP, ni MQTT, ni CoAP/DTLS). Prototype local.

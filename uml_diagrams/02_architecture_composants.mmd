@@ -1,0 +1,62 @@
+---
+title: 2. Diagramme de composants (architecture)
+---
+flowchart TB
+    subgraph EXT["Appareils / simulateurs (simulators/)"]
+        SMQ["mqtt_device.py"]
+        SHT["http_device.py"]
+        SCO["coap_device.py"]
+    end
+
+    BROKER[("Broker MQTT<br/>Mosquitto (Docker)<br/>port 1883")]
+    NAV["Navigateur web<br/>(frontend/ : HTML + JS + Bootstrap + Chart.js)"]
+
+    subgraph BACK["Backend FastAPI (backend/app) — un seul processus"]
+        direction TB
+        subgraph ENTREES["Points d'entrée (1 par protocole)"]
+            MQM["MQTTManager<br/>services/mqtt_manager.py<br/>(client paho, thread)"]
+            ING["Route ingestion<br/>api/routes/ingestion.py<br/>POST /api/v1/ingest/http/{id}"]
+            COM["CoAPManager<br/>services/coap_server.py<br/>(serveur aiocoap, UDP 5683)"]
+        end
+        subgraph ADAPT["Adaptateurs (adapters/)"]
+            AMQ["MQTTAdapter"]
+            AHT["HTTPAdapter"]
+            ACO["CoAPAdapter"]
+        end
+        subgraph METIER["Services métier (services/)"]
+            MS["measurement_service<br/>normalisation + validation + stockage"]
+            AS["alert_service<br/>évaluation des seuils"]
+            DS["device_service<br/>CRUD appareils"]
+        end
+        API["API REST de lecture/gestion (api/routes/)<br/>devices · measurements · alerts · dashboard"]
+        STATIC["Fichiers statiques /ui"]
+        ORM["SQLAlchemy (db/)<br/>Device · Measurement · AlertRule · Alert"]
+    end
+
+    DB[("SQLite<br/>data/iot_platform.db")]
+
+    SMQ -- "publish JSON<br/>iot/devices/{id}/telemetry" --> BROKER
+    BROKER -- "messages des topics abonnés" --> MQM
+    SHT -- "HTTP POST JSON" --> ING
+    SCO -- "CoAP POST JSON" --> COM
+
+    MQM --> AMQ
+    ING --> AHT
+    COM --> ACO
+    AMQ --> MS
+    AHT --> MS
+    ACO --> MS
+    MS --> AS
+    MQM -. "trouve l'appareil" .-> DS
+    COM -. "trouve l'appareil" .-> DS
+
+    NAV -- "fetch /api/v1/..." --> API
+    NAV -- "pages /ui/*.html" --> STATIC
+    API --> DS
+    API --> MS
+    API -- "après CRUD appareil :<br/>refresh_subscriptions()" --> MQM
+
+    MS --> ORM
+    AS --> ORM
+    DS --> ORM
+    ORM --> DB

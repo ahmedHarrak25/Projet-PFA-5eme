@@ -1,0 +1,551 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Diagrammes UML — Plateforme IoT multiprotocole</title>
+<style>
+  body { font-family: system-ui, Segoe UI, Arial, sans-serif; margin: 0; background: #f4f6fa; color: #1f2937; }
+  header { background: #0d6efd; color: #fff; padding: 18px 28px; }
+  header h1 { margin: 0; font-size: 1.4rem; }
+  header p { margin: 4px 0 0; opacity: .9; font-size: .9rem; }
+  nav { display: flex; flex-wrap: wrap; gap: 8px; padding: 12px 28px; background: #fff; border-bottom: 1px solid #e5e7eb; position: sticky; top: 0; z-index: 2; }
+  nav a { font-size: .85rem; text-decoration: none; color: #0d6efd; background: #eef4ff; padding: 4px 10px; border-radius: 14px; }
+  main { padding: 20px 28px; max-width: 1400px; margin: auto; }
+  .card { background: #fff; border: 1px solid #e5e7eb; border-radius: 10px; padding: 16px 20px; margin-bottom: 24px; }
+  .head { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 8px; }
+  h2 { font-size: 1.1rem; margin: 0; }
+  .btns button { border: 1px solid #0d6efd; background: #fff; color: #0d6efd; border-radius: 6px; padding: 4px 10px; cursor: pointer; font-size: .8rem; }
+  .btns button:hover { background: #0d6efd; color: #fff; }
+  .diagram { overflow-x: auto; padding: 12px 0; text-align: center; }
+  .src { background: #111827; color: #e5e7eb; padding: 12px; border-radius: 8px; overflow-x: auto; font-size: .8rem; }
+  .file { font-size: .8rem; color: #6b7280; }
+  .err { color: #b91c1c; white-space: pre-wrap; text-align: left; }
+</style>
+</head>
+<body>
+<header>
+  <h1>Diagrammes UML — Plateforme IoT multiprotocole (MQTT · HTTP · CoAP)</h1>
+  <p>Diagrammes conformes au code du dépôt. Sources Mermaid dans <code>uml_diagrams/*.mmd</code>. Affichage : connexion internet nécessaire (bibliothèque Mermaid chargée depuis un CDN, comme Bootstrap/Chart.js dans le frontend).</p>
+</header>
+<nav><a href="#01_cas_utilisation">1. Diagramme de cas d&#x27;utilisation</a><a href="#02_architecture_composants">2. Diagramme de composants (architecture)</a><a href="#03_classes_modele_donnees">3. Diagramme de classes (modèle de données + services)</a><a href="#04_sequence_http">4. Diagramme de séquence — ingestion HTTP</a><a href="#05_sequence_mqtt">5. Diagramme de séquence — ingestion MQTT</a><a href="#06_sequence_coap">6. Diagramme de séquence — ingestion CoAP</a><a href="#07_activite_mesure_alerte">7. Diagramme d&#x27;activité — traitement d&#x27;une mesure et des alertes</a></nav>
+<main>
+<section id="01_cas_utilisation" class="card">
+  <div class="head">
+    <h2>1. Diagramme de cas d&#x27;utilisation</h2>
+    <div class="btns">
+      <button data-dl="svg" data-name="01_cas_utilisation">Télécharger SVG</button>
+      <button data-dl="png" data-name="01_cas_utilisation">Télécharger PNG</button>
+      <button data-src="01_cas_utilisation">Voir la source</button>
+    </div>
+  </div>
+  <div class="diagram" id="d_01_cas_utilisation"></div>
+  <pre class="src" id="s_01_cas_utilisation" hidden>---
+title: 1. Diagramme de cas d&#x27;utilisation
+---
+flowchart LR
+    admin([&quot;👤 Administrateur&lt;br/&gt;(utilisateur de l&#x27;interface web)&quot;])
+    dev([&quot;📡 Appareil IoT&lt;br/&gt;(ou simulateur)&quot;])
+
+    subgraph SYS[&quot;Plateforme IoT multiprotocole&quot;]
+        direction TB
+        UC1([&quot;Gérer les appareils&lt;br/&gt;(créer, modifier, activer/désactiver, supprimer)&quot;])
+        UC2([&quot;Configurer le protocole&lt;br/&gt;(topic MQTT / endpoint HTTP / ressource CoAP)&quot;])
+        UC3([&quot;Consulter le dashboard&quot;])
+        UC4([&quot;Surveiller les mesures&lt;br/&gt;(filtres appareil, métrique, période + graphique)&quot;])
+        UC5([&quot;Gérer les règles d&#x27;alerte&lt;br/&gt;(créer, modifier le seuil, activer/désactiver, supprimer)&quot;])
+        UC6([&quot;Consulter et résoudre les alertes&quot;])
+        UC7([&quot;Envoyer des mesures&quot;])
+        UC7a([&quot;via MQTT&quot;])
+        UC7b([&quot;via HTTP/REST&quot;])
+        UC7c([&quot;via CoAP&quot;])
+        UC8([&quot;Normaliser et stocker la mesure&quot;])
+        UC9([&quot;Évaluer les règles d&#x27;alerte&quot;])
+    end
+
+    admin --- UC1
+    admin --- UC3
+    admin --- UC4
+    admin --- UC5
+    admin --- UC6
+    dev --- UC7
+
+    UC1 -. &quot;«include»&quot; .-&gt; UC2
+    UC7a -. &quot;«extend»&quot; .-&gt; UC7
+    UC7b -. &quot;«extend»&quot; .-&gt; UC7
+    UC7c -. &quot;«extend»&quot; .-&gt; UC7
+    UC7 -. &quot;«include»&quot; .-&gt; UC8
+    UC8 -. &quot;«include»&quot; .-&gt; UC9
+</pre>
+  <div class="file">Source : <code>uml_diagrams/01_cas_utilisation.mmd</code></div>
+</section>
+<section id="02_architecture_composants" class="card">
+  <div class="head">
+    <h2>2. Diagramme de composants (architecture)</h2>
+    <div class="btns">
+      <button data-dl="svg" data-name="02_architecture_composants">Télécharger SVG</button>
+      <button data-dl="png" data-name="02_architecture_composants">Télécharger PNG</button>
+      <button data-src="02_architecture_composants">Voir la source</button>
+    </div>
+  </div>
+  <div class="diagram" id="d_02_architecture_composants"></div>
+  <pre class="src" id="s_02_architecture_composants" hidden>---
+title: 2. Diagramme de composants (architecture)
+---
+flowchart TB
+    subgraph EXT[&quot;Appareils / simulateurs (simulators/)&quot;]
+        SMQ[&quot;mqtt_device.py&quot;]
+        SHT[&quot;http_device.py&quot;]
+        SCO[&quot;coap_device.py&quot;]
+    end
+
+    BROKER[(&quot;Broker MQTT&lt;br/&gt;Mosquitto (Docker)&lt;br/&gt;port 1883&quot;)]
+    NAV[&quot;Navigateur web&lt;br/&gt;(frontend/ : HTML + JS + Bootstrap + Chart.js)&quot;]
+
+    subgraph BACK[&quot;Backend FastAPI (backend/app) — un seul processus&quot;]
+        direction TB
+        subgraph ENTREES[&quot;Points d&#x27;entrée (1 par protocole)&quot;]
+            MQM[&quot;MQTTManager&lt;br/&gt;services/mqtt_manager.py&lt;br/&gt;(client paho, thread)&quot;]
+            ING[&quot;Route ingestion&lt;br/&gt;api/routes/ingestion.py&lt;br/&gt;POST /api/v1/ingest/http/{id}&quot;]
+            COM[&quot;CoAPManager&lt;br/&gt;services/coap_server.py&lt;br/&gt;(serveur aiocoap, UDP 5683)&quot;]
+        end
+        subgraph ADAPT[&quot;Adaptateurs (adapters/)&quot;]
+            AMQ[&quot;MQTTAdapter&quot;]
+            AHT[&quot;HTTPAdapter&quot;]
+            ACO[&quot;CoAPAdapter&quot;]
+        end
+        subgraph METIER[&quot;Services métier (services/)&quot;]
+            MS[&quot;measurement_service&lt;br/&gt;normalisation + validation + stockage&quot;]
+            AS[&quot;alert_service&lt;br/&gt;évaluation des seuils&quot;]
+            DS[&quot;device_service&lt;br/&gt;CRUD appareils&quot;]
+        end
+        API[&quot;API REST de lecture/gestion (api/routes/)&lt;br/&gt;devices · measurements · alerts · dashboard&quot;]
+        STATIC[&quot;Fichiers statiques /ui&quot;]
+        ORM[&quot;SQLAlchemy (db/)&lt;br/&gt;Device · Measurement · AlertRule · Alert&quot;]
+    end
+
+    DB[(&quot;SQLite&lt;br/&gt;data/iot_platform.db&quot;)]
+
+    SMQ -- &quot;publish JSON&lt;br/&gt;iot/devices/{id}/telemetry&quot; --&gt; BROKER
+    BROKER -- &quot;messages des topics abonnés&quot; --&gt; MQM
+    SHT -- &quot;HTTP POST JSON&quot; --&gt; ING
+    SCO -- &quot;CoAP POST JSON&quot; --&gt; COM
+
+    MQM --&gt; AMQ
+    ING --&gt; AHT
+    COM --&gt; ACO
+    AMQ --&gt; MS
+    AHT --&gt; MS
+    ACO --&gt; MS
+    MS --&gt; AS
+    MQM -. &quot;trouve l&#x27;appareil&quot; .-&gt; DS
+    COM -. &quot;trouve l&#x27;appareil&quot; .-&gt; DS
+
+    NAV -- &quot;fetch /api/v1/...&quot; --&gt; API
+    NAV -- &quot;pages /ui/*.html&quot; --&gt; STATIC
+    API --&gt; DS
+    API --&gt; MS
+    API -- &quot;après CRUD appareil :&lt;br/&gt;refresh_subscriptions()&quot; --&gt; MQM
+
+    MS --&gt; ORM
+    AS --&gt; ORM
+    DS --&gt; ORM
+    ORM --&gt; DB
+</pre>
+  <div class="file">Source : <code>uml_diagrams/02_architecture_composants.mmd</code></div>
+</section>
+<section id="03_classes_modele_donnees" class="card">
+  <div class="head">
+    <h2>3. Diagramme de classes (modèle de données + services)</h2>
+    <div class="btns">
+      <button data-dl="svg" data-name="03_classes_modele_donnees">Télécharger SVG</button>
+      <button data-dl="png" data-name="03_classes_modele_donnees">Télécharger PNG</button>
+      <button data-src="03_classes_modele_donnees">Voir la source</button>
+    </div>
+  </div>
+  <div class="diagram" id="d_03_classes_modele_donnees"></div>
+  <pre class="src" id="s_03_classes_modele_donnees" hidden>---
+title: 3. Diagramme de classes (modèle de données + services)
+---
+classDiagram
+    direction LR
+
+    class Device {
+        +int id
+        +str name
+        +str device_type
+        +str protocol  «MQTT | HTTP | COAP»
+        +str description
+        +bool is_active
+        +str mqtt_topic
+        +str http_endpoint_hint
+        +str coap_resource
+        +JSON metadata_json
+        +datetime created_at
+        +datetime updated_at
+    }
+    class Measurement {
+        +int id
+        +int device_id
+        +str metric
+        +float value
+        +str unit
+        +str protocol
+        +datetime measured_at
+        +datetime received_at
+    }
+    class AlertRule {
+        +int id
+        +int device_id
+        +str metric
+        +str operator  «gt | gte | lt | lte»
+        +float threshold
+        +str severity  «info | warning | critical»
+        +bool is_active
+        +datetime created_at
+    }
+    class Alert {
+        +int id
+        +int device_id
+        +int measurement_id
+        +int rule_id
+        +str metric
+        +float value
+        +float threshold
+        +str severity
+        +str message
+        +str status  «active | resolved»
+        +datetime created_at
+        +datetime resolved_at
+    }
+
+    Device &quot;1&quot; *-- &quot;0..*&quot; Measurement : produit
+    Device &quot;1&quot; *-- &quot;0..*&quot; AlertRule : surveillé par
+    Device &quot;1&quot; *-- &quot;0..*&quot; Alert : concerne
+    AlertRule &quot;0..1&quot; &lt;-- &quot;0..*&quot; Alert : déclenchée par
+    Measurement &quot;0..1&quot; &lt;-- &quot;0..*&quot; Alert : provoquée par
+
+    class ProtocolAdapter {
+        &lt;&lt;interface&gt;&gt;
+        +parse_message(raw_message, device_config) dict
+    }
+    class MQTTAdapter
+    class HTTPAdapter
+    class CoAPAdapter
+    ProtocolAdapter &lt;|.. MQTTAdapter
+    ProtocolAdapter &lt;|.. HTTPAdapter
+    ProtocolAdapter &lt;|.. CoAPAdapter
+
+    class measurement_service {
+        &lt;&lt;service&gt;&gt;
+        +normalize_payload(payload, device, protocol) list
+        +ingest_measurements(db, device, payload, protocol) list~Measurement~
+        +list_measurements(db, device_id, metric, start, end, limit, offset)
+        +latest_measurements(db, limit)
+    }
+    class alert_service {
+        &lt;&lt;service&gt;&gt;
+        +evaluate_measurement(db, measurement) list~Alert~
+    }
+    class device_service {
+        &lt;&lt;service&gt;&gt;
+        +list_devices(db, protocol, is_active)
+        +get_device(db, id)
+        +get_device_by_mqtt_topic(db, topic)
+        +get_device_by_coap_resource(db, resource)
+        +create_device(db, payload)
+        +update_device(db, device, payload)
+        +delete_device(db, device)
+    }
+    class MQTTManager {
+        +bool connected
+        +start()
+        +stop()
+        +refresh_subscriptions()
+    }
+    class CoAPManager {
+        +bool running
+        +start()
+        +stop()
+        +resolve_device(db, path)
+    }
+
+    MQTTManager --&gt; MQTTAdapter
+    CoAPManager --&gt; CoAPAdapter
+    MQTTManager --&gt; measurement_service
+    CoAPManager --&gt; measurement_service
+    measurement_service --&gt; alert_service
+    measurement_service ..&gt; Measurement : crée
+    alert_service ..&gt; Alert : crée / résout
+    alert_service ..&gt; AlertRule : lit
+    device_service ..&gt; Device : gère
+</pre>
+  <div class="file">Source : <code>uml_diagrams/03_classes_modele_donnees.mmd</code></div>
+</section>
+<section id="04_sequence_http" class="card">
+  <div class="head">
+    <h2>4. Diagramme de séquence — ingestion HTTP</h2>
+    <div class="btns">
+      <button data-dl="svg" data-name="04_sequence_http">Télécharger SVG</button>
+      <button data-dl="png" data-name="04_sequence_http">Télécharger PNG</button>
+      <button data-src="04_sequence_http">Voir la source</button>
+    </div>
+  </div>
+  <div class="diagram" id="d_04_sequence_http"></div>
+  <pre class="src" id="s_04_sequence_http" hidden>---
+title: 4. Diagramme de séquence — ingestion HTTP
+---
+sequenceDiagram
+    autonumber
+    participant D as Appareil / http_device.py
+    participant R as Route ingestion&lt;br/&gt;(FastAPI)
+    participant DS as device_service
+    participant A as HTTPAdapter
+    participant MS as measurement_service
+    participant AS as alert_service
+    participant DB as SQLite
+
+    D-&gt;&gt;R: POST /api/v1/ingest/http/{id}&lt;br/&gt;{&quot;temperature&quot;: 25.4, &quot;humidity&quot;: 60, &quot;timestamp&quot;: &quot;...&quot;}
+    R-&gt;&gt;DS: get_device(id)
+    DS-&gt;&gt;DB: SELECT device
+    DB--&gt;&gt;DS: Device
+    alt appareil inconnu
+        R--&gt;&gt;D: 404 Appareil introuvable
+    else appareil inactif ou protocole ≠ HTTP
+        R--&gt;&gt;D: 400 Bad Request
+    else appareil HTTP actif
+        R-&gt;&gt;A: parse_message(body)
+        A--&gt;&gt;R: dict (contenu JSON vérifié)
+        R-&gt;&gt;MS: ingest_measurements(db, device, payload, &quot;HTTP&quot;)
+        MS-&gt;&gt;MS: normalize_payload() → liste de mesures canoniques
+        alt contenu invalide (vide, valeur non numérique…)
+            MS--&gt;&gt;R: ValueError
+            R--&gt;&gt;D: 422 Unprocessable Entity
+        else contenu valide
+            loop pour chaque mesure
+                MS-&gt;&gt;DB: INSERT measurement (flush)
+                MS-&gt;&gt;AS: evaluate_measurement(mesure)
+                AS-&gt;&gt;DB: règles actives (device, métrique)
+                AS-&gt;&gt;DB: INSERT alerte / passage en &quot;resolved&quot; si besoin
+            end
+            MS-&gt;&gt;DB: COMMIT (un seul pour toute la requête)
+            MS--&gt;&gt;R: liste des Measurement
+            R--&gt;&gt;D: 200 {&quot;status&quot;:&quot;success&quot;,&quot;accepted_measurements&quot;:2,&quot;measurement_ids&quot;:[…]}
+        end
+    end
+</pre>
+  <div class="file">Source : <code>uml_diagrams/04_sequence_http.mmd</code></div>
+</section>
+<section id="05_sequence_mqtt" class="card">
+  <div class="head">
+    <h2>5. Diagramme de séquence — ingestion MQTT</h2>
+    <div class="btns">
+      <button data-dl="svg" data-name="05_sequence_mqtt">Télécharger SVG</button>
+      <button data-dl="png" data-name="05_sequence_mqtt">Télécharger PNG</button>
+      <button data-src="05_sequence_mqtt">Voir la source</button>
+    </div>
+  </div>
+  <div class="diagram" id="d_05_sequence_mqtt"></div>
+  <pre class="src" id="s_05_sequence_mqtt" hidden>---
+title: 5. Diagramme de séquence — ingestion MQTT
+---
+sequenceDiagram
+    autonumber
+    participant D as Appareil / mqtt_device.py
+    participant B as Broker Mosquitto&lt;br/&gt;(Docker)
+    participant M as MQTTManager&lt;br/&gt;(thread paho)
+    participant DS as device_service
+    participant A as MQTTAdapter
+    participant MS as measurement_service
+    participant AS as alert_service
+    participant DB as SQLite
+
+    Note over M,B: Au démarrage (et à chaque reconnexion)
+    M-&gt;&gt;B: CONNECT
+    B--&gt;&gt;M: CONNACK
+    M-&gt;&gt;B: SUBSCRIBE iot/devices/+/telemetry (abonnement générique)
+    M-&gt;&gt;DS: appareils MQTT actifs
+    M-&gt;&gt;B: SUBSCRIBE aux topics personnalisés NON couverts&lt;br/&gt;par l&#x27;abonnement générique (anti-doublon)
+
+    Note over M,DB: Configuration à chaud : après création / modification / suppression&lt;br/&gt;d&#x27;un appareil, l&#x27;API appelle refresh_subscriptions()&lt;br/&gt;→ SUBSCRIBE aux nouveaux topics, UNSUBSCRIBE des topics abandonnés
+
+    D-&gt;&gt;B: PUBLISH iot/devices/1/telemetry&lt;br/&gt;{&quot;temperature&quot;: 25.4, &quot;timestamp&quot;: &quot;...&quot;}
+    B-&gt;&gt;M: message (une seule copie)
+    M-&gt;&gt;DS: get_device_by_mqtt_topic(topic)
+    DS-&gt;&gt;DB: SELECT device WHERE mqtt_topic = topic AND protocol = MQTT
+    DB--&gt;&gt;DS: Device ou rien
+    alt aucun appareil MQTT actif pour ce topic
+        M-&gt;&gt;M: log &quot;ignoré&quot; (pas de réponse : MQTT est sans retour)
+    else appareil trouvé et actif
+        M-&gt;&gt;A: parse_message(payload)
+        alt JSON invalide / pas UTF-8
+            A--&gt;&gt;M: ValueError → log + rollback
+        else JSON valide
+            A--&gt;&gt;M: dict
+            M-&gt;&gt;MS: ingest_measurements(db, device, payload, &quot;MQTT&quot;)
+            MS-&gt;&gt;MS: normalize_payload()
+            loop pour chaque mesure
+                MS-&gt;&gt;DB: INSERT measurement
+                MS-&gt;&gt;AS: evaluate_measurement(mesure)
+                AS-&gt;&gt;DB: créer / résoudre l&#x27;alerte si besoin
+            end
+            MS-&gt;&gt;DB: COMMIT
+        end
+    end
+</pre>
+  <div class="file">Source : <code>uml_diagrams/05_sequence_mqtt.mmd</code></div>
+</section>
+<section id="06_sequence_coap" class="card">
+  <div class="head">
+    <h2>6. Diagramme de séquence — ingestion CoAP</h2>
+    <div class="btns">
+      <button data-dl="svg" data-name="06_sequence_coap">Télécharger SVG</button>
+      <button data-dl="png" data-name="06_sequence_coap">Télécharger PNG</button>
+      <button data-src="06_sequence_coap">Voir la source</button>
+    </div>
+  </div>
+  <div class="diagram" id="d_06_sequence_coap"></div>
+  <pre class="src" id="s_06_sequence_coap" hidden>---
+title: 6. Diagramme de séquence — ingestion CoAP
+---
+sequenceDiagram
+    autonumber
+    participant D as Appareil / coap_device.py
+    participant S as DynamicCoAPSite&lt;br/&gt;(aiocoap, UDP 5683)
+    participant H as CoAPTelemetryResource
+    participant CM as CoAPManager
+    participant A as CoAPAdapter
+    participant MS as measurement_service
+    participant AS as alert_service
+    participant DB as SQLite
+
+    D-&gt;&gt;S: CoAP POST coap://127.0.0.1:5683/iot/devices/3/telemetry&lt;br/&gt;{&quot;co2&quot;: 600, &quot;timestamp&quot;: &quot;...&quot;}
+    S-&gt;&gt;S: routage : /iot/devices/{id}/telemetry&lt;br/&gt;ou ressource configurée en base
+    S-&gt;&gt;H: render_post(request)
+    H-&gt;&gt;CM: resolve_device(path)
+    CM-&gt;&gt;DB: coap_resource exact, sinon id lu dans le chemin
+    DB--&gt;&gt;CM: Device ou rien
+    alt appareil inconnu
+        H--&gt;&gt;D: 4.04 Not Found
+    else protocole ≠ COAP
+        H--&gt;&gt;D: 4.00 Bad Request
+    else appareil désactivé
+        H--&gt;&gt;D: 4.03 Forbidden
+    else appareil CoAP actif
+        H-&gt;&gt;A: parse_message(payload)
+        alt contenu illisible (pas UTF-8, pas JSON, valeur invalide)
+            A--&gt;&gt;H: ValueError
+            H--&gt;&gt;D: 4.00 Bad Request {&quot;error&quot;: &quot;...&quot;}
+        else contenu valide
+            Note over H,MS: base SQLite synchrone → exécutée dans un thread&lt;br/&gt;(asyncio.to_thread) pour ne pas bloquer le serveur
+            H-&gt;&gt;MS: ingest_measurements(db, device, payload, &quot;COAP&quot;)
+            loop pour chaque mesure
+                MS-&gt;&gt;DB: INSERT measurement
+                MS-&gt;&gt;AS: evaluate_measurement(mesure)
+                AS-&gt;&gt;DB: créer / résoudre l&#x27;alerte si besoin
+            end
+            MS-&gt;&gt;DB: COMMIT
+            H--&gt;&gt;D: 2.01 Created {&quot;status&quot;:&quot;success&quot;, ...}
+        end
+    end
+    opt erreur inattendue
+        H--&gt;&gt;D: 5.00 Internal Server Error
+    end
+</pre>
+  <div class="file">Source : <code>uml_diagrams/06_sequence_coap.mmd</code></div>
+</section>
+<section id="07_activite_mesure_alerte" class="card">
+  <div class="head">
+    <h2>7. Diagramme d&#x27;activité — traitement d&#x27;une mesure et des alertes</h2>
+    <div class="btns">
+      <button data-dl="svg" data-name="07_activite_mesure_alerte">Télécharger SVG</button>
+      <button data-dl="png" data-name="07_activite_mesure_alerte">Télécharger PNG</button>
+      <button data-src="07_activite_mesure_alerte">Voir la source</button>
+    </div>
+  </div>
+  <div class="diagram" id="d_07_activite_mesure_alerte"></div>
+  <pre class="src" id="s_07_activite_mesure_alerte" hidden>---
+title: 7. Diagramme d&#x27;activité — traitement d&#x27;une mesure et des alertes
+---
+flowchart TD
+    START((●)) --&gt; RECV[&quot;Message reçu&lt;br/&gt;(MQTT, HTTP ou CoAP)&quot;]
+    RECV --&gt; FIND{&quot;Appareil trouvé ?&lt;br/&gt;(topic / id URL / ressource)&quot;}
+    FIND -- non --&gt; REJ1[&quot;Rejet : 404 / 4.04&lt;br/&gt;(MQTT : ignoré + log)&quot;] --&gt; END1((◉))
+    FIND -- oui --&gt; OK{&quot;Actif et bon&lt;br/&gt;protocole ?&quot;}
+    OK -- non --&gt; REJ2[&quot;Rejet : 400 / 4.00 ou 4.03&lt;br/&gt;(MQTT : ignoré + log)&quot;] --&gt; END1
+    OK -- oui --&gt; PARSE[&quot;Adaptateur du protocole :&lt;br/&gt;octets → dictionnaire JSON&quot;]
+    PARSE --&gt; PV{&quot;JSON valide ?&quot;}
+    PV -- non --&gt; REJ3[&quot;Rejet : 422 / 4.00&lt;br/&gt;(MQTT : ignoré + log)&quot;] --&gt; END1
+    PV -- oui --&gt; NORM[&quot;normalize_payload() :&lt;br/&gt;format liste, mesure unique ou plat&lt;br/&gt;→ mesures canoniques&quot;]
+    NORM --&gt; NV{&quot;Au moins une mesure&lt;br/&gt;valide (nombre fini) ?&quot;}
+    NV -- non --&gt; REJ3
+    NV -- oui --&gt; LOOP[&quot;Pour chaque mesure&quot;]
+    LOOP --&gt; INS[&quot;Enregistrer la mesure&lt;br/&gt;(INSERT + flush)&quot;]
+    INS --&gt; RULES[&quot;Charger les règles ACTIVES&lt;br/&gt;de l&#x27;appareil pour cette métrique&quot;]
+    RULES --&gt; HASR{&quot;Encore une règle&lt;br/&gt;à évaluer ?&quot;}
+    HASR -- non --&gt; NEXT{&quot;Encore une&lt;br/&gt;mesure ?&quot;}
+    HASR -- oui --&gt; COND{&quot;Condition vraie ?&lt;br/&gt;valeur gt/gte/lt/lte seuil&quot;}
+    COND -- oui --&gt; ACT1{&quot;Alerte active&lt;br/&gt;déjà ouverte ?&quot;}
+    ACT1 -- oui --&gt; NOP1[&quot;Ne rien créer&lt;br/&gt;(anti-doublon)&quot;] --&gt; HASR
+    ACT1 -- non --&gt; NEWA[&quot;Créer une alerte&lt;br/&gt;status = active&quot;] --&gt; HASR
+    COND -- non --&gt; ACT2{&quot;Alerte active&lt;br/&gt;ouverte ?&quot;}
+    ACT2 -- oui --&gt; RES[&quot;Passer l&#x27;alerte en resolved&lt;br/&gt;(résolution automatique)&quot;] --&gt; HASR
+    ACT2 -- non --&gt; HASR
+    NEXT -- oui --&gt; LOOP
+    NEXT -- non --&gt; COMMIT[&quot;COMMIT unique&lt;br/&gt;(tout ou rien)&quot;]
+    COMMIT --&gt; RESP[&quot;Réponse : 200 / 2.01&lt;br/&gt;(MQTT : log)&quot;]
+    RESP --&gt; SHOW[&quot;Visible dans Dashboard,&lt;br/&gt;Monitoring et Alertes&lt;br/&gt;(actualisation auto 5 s)&quot;]
+    SHOW --&gt; END2((◉))
+</pre>
+  <div class="file">Source : <code>uml_diagrams/07_activite_mesure_alerte.mmd</code></div>
+</section>
+</main>
+<script type="module">
+import mermaid from "https://cdn.jsdelivr.net/npm/mermaid@11/dist/mermaid.esm.min.mjs";
+mermaid.initialize({ startOnLoad: false, theme: "default", securityLevel: "strict",
+  // Police fixe + texte SVG pur : même rendu à l'écran et dans les images exportées
+  fontFamily: "Arial, Helvetica, sans-serif", themeVariables: { fontFamily: "Arial, Helvetica, sans-serif" },
+  htmlLabels: false, flowchart: { htmlLabels: false, useMaxWidth: false }, sequence: { useMaxWidth: false }, class: { useMaxWidth: false } });
+
+const svgs = {};
+for (const pre of document.querySelectorAll("pre.src")) {
+  const name = pre.id.slice(2);
+  const target = document.getElementById("d_" + name);
+  try {
+    const { svg } = await mermaid.render("m_" + name, pre.textContent);
+    target.innerHTML = svg;
+    // Taille naturelle (sinon certains diagrammes sont réduits à la largeur de la page)
+    const el = target.querySelector("svg"), vb = el.viewBox.baseVal;
+    el.setAttribute("width", Math.ceil(vb.width)); el.setAttribute("height", Math.ceil(vb.height));
+    el.style.maxWidth = "none";
+    svgs[name] = el.outerHTML;
+  } catch (e) {
+    target.innerHTML = `<div class="err">Erreur de rendu : ${String(e.message || e)}</div>`;
+  }
+}
+window.__umlRendered = Object.keys(svgs).length;
+
+function download(blob, filename) {
+  const a = document.createElement("a"); a.href = URL.createObjectURL(blob); a.download = filename; a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+}
+document.addEventListener("click", (e) => {
+  const b = e.target.closest("button"); if (!b) return;
+  if (b.dataset.src) { const p = document.getElementById("s_" + b.dataset.src); p.hidden = !p.hidden; return; }
+  const name = b.dataset.name, svg = svgs[name]; if (!svg) return;
+  if (b.dataset.dl === "svg") return download(new Blob([svg], { type: "image/svg+xml" }), name + ".svg");
+  // PNG : on dessine le SVG dans un canvas (x2 pour une bonne netteté dans le rapport)
+  const el = document.querySelector("#d_" + name + " svg");
+  const { width, height } = el.getBoundingClientRect();
+  const img = new Image();
+  img.onload = () => {
+    const c = document.createElement("canvas"); c.width = width * 2; c.height = height * 2;
+    const ctx = c.getContext("2d"); ctx.fillStyle = "#fff"; ctx.fillRect(0, 0, c.width, c.height);
+    ctx.drawImage(img, 0, 0, c.width, c.height);
+    c.toBlob(bl => download(bl, name + ".png"));
+  };
+  img.src = "data:image/svg+xml;charset=utf-8," + encodeURIComponent(svg);
+});
+</script>
+</body>
+</html>

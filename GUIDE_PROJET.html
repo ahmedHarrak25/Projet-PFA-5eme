@@ -1,0 +1,675 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Guide du projet — Plateforme IoT multiprotocole (comprendre puis exécuter)</title>
+<style>
+  :root { --b:#0d6efd; --g:#198754; --o:#fd7e14; --r:#dc3545; --t:#1f2937; --m:#6b7280; --bg:#f4f6fa; --card:#fff; --line:#e5e7eb; }
+  * { box-sizing: border-box; }
+  body { margin:0; font-family: system-ui, "Segoe UI", Arial, sans-serif; color:var(--t); background:var(--bg); line-height:1.6; }
+  header { background:linear-gradient(120deg,#0d6efd,#6610f2); color:#fff; padding:28px 32px 22px; }
+  header h1 { margin:0 0 6px; font-size:1.7rem; }
+  header p { margin:0; opacity:.92; }
+  .progress { margin-top:16px; background:rgba(255,255,255,.25); border-radius:20px; height:12px; overflow:hidden; }
+  .progress > div { height:100%; width:0; background:#fff; transition:width .3s; }
+  .progress-label { font-size:.85rem; margin-top:6px; }
+  .layout { display:flex; max-width:1400px; margin:auto; }
+  nav { width:290px; flex-shrink:0; position:sticky; top:0; height:100vh; overflow-y:auto; padding:18px 14px; border-right:1px solid var(--line); background:#fff; }
+  nav h3 { font-size:.75rem; text-transform:uppercase; letter-spacing:.06em; color:var(--m); margin:16px 6px 6px; }
+  nav a { display:flex; gap:8px; align-items:center; padding:5px 8px; border-radius:6px; color:var(--t); text-decoration:none; font-size:.88rem; }
+  nav a:hover, nav a.active { background:#eef4ff; color:var(--b); }
+  nav a .dot { width:10px; height:10px; border-radius:50%; border:2px solid #cbd5e1; flex-shrink:0; }
+  nav a.done .dot { background:var(--g); border-color:var(--g); }
+  main { flex:1; padding:24px 34px 80px; min-width:0; }
+  section.step { background:var(--card); border:1px solid var(--line); border-radius:12px; padding:20px 26px; margin-bottom:22px; scroll-margin-top:12px; }
+  section.step.done { border-left:5px solid var(--g); }
+  .step-head { display:flex; justify-content:space-between; align-items:flex-start; gap:12px; }
+  .step-head h2 { margin:0; font-size:1.25rem; }
+  .num { display:inline-block; min-width:34px; padding:2px 8px; margin-right:8px; border-radius:8px; background:var(--b); color:#fff; font-size:.9rem; text-align:center; }
+  .part-b .num { background:var(--g); }
+  .meta { font-size:.82rem; color:var(--m); margin:4px 0 12px; }
+  label.check { white-space:nowrap; font-size:.85rem; cursor:pointer; user-select:none; padding:4px 10px; border:1px solid var(--line); border-radius:20px; }
+  label.check input { margin-right:6px; }
+  h4 { margin:18px 0 6px; font-size:1rem; }
+  .goal { background:#eef4ff; border-left:4px solid var(--b); padding:8px 12px; border-radius:6px; margin:6px 0 12px; }
+  .tip { background:#fff8e6; border-left:4px solid var(--o); padding:8px 12px; border-radius:6px; margin:12px 0; }
+  .warn { background:#fdecee; border-left:4px solid var(--r); padding:8px 12px; border-radius:6px; margin:12px 0; }
+  .ok { background:#e9f7ef; border-left:4px solid var(--g); padding:8px 12px; border-radius:6px; margin:12px 0; }
+  ol.files li, ul li { margin:3px 0; }
+  code { background:#f1f3f5; padding:1px 5px; border-radius:4px; font-size:.88em; }
+  a.file { color:var(--b); text-decoration:none; font-family:Consolas, monospace; font-size:.9em; }
+  a.file:hover { text-decoration:underline; }
+  .cmd { position:relative; background:#111827; color:#e5e7eb; border-radius:8px; padding:12px 14px; margin:8px 0; font-family:Consolas, monospace; font-size:.86rem; white-space:pre-wrap; word-break:break-all; }
+  .cmd .lbl { display:block; color:#9ca3af; font-size:.75rem; margin-bottom:4px; font-family:system-ui; }
+  .cmd button { position:absolute; top:8px; right:8px; background:#374151; color:#fff; border:0; border-radius:5px; padding:3px 9px; cursor:pointer; font-size:.75rem; }
+  .cmd button:hover { background:var(--b); }
+  details { border:1px solid var(--line); border-radius:8px; padding:8px 12px; margin:8px 0; background:#fafbfc; }
+  details summary { cursor:pointer; font-weight:600; }
+  table { border-collapse:collapse; width:100%; margin:10px 0; font-size:.9rem; }
+  th, td { border:1px solid var(--line); padding:6px 9px; text-align:left; vertical-align:top; }
+  th { background:#f8fafc; }
+  .flow { display:flex; flex-wrap:wrap; align-items:center; gap:6px; margin:12px 0; }
+  .flow span.box { background:#eef4ff; border:1px solid #c7d7fe; border-radius:8px; padding:6px 10px; font-size:.85rem; }
+  .flow span.arr { color:var(--m); }
+  .proto { display:grid; grid-template-columns:repeat(auto-fit,minmax(240px,1fr)); gap:12px; margin:10px 0; }
+  .proto div { border:1px solid var(--line); border-radius:10px; padding:10px 14px; }
+  .proto h5 { margin:0 0 6px; font-size:1rem; }
+  .tag { display:inline-block; padding:1px 8px; border-radius:10px; font-size:.75rem; font-weight:700; color:#fff; }
+  .t-mqtt { background:#6f42c1; } .t-http { background:#0d6efd; } .t-coap { background:#fd7e14; }
+  .part-title { margin:30px 0 14px; padding:14px 20px; border-radius:12px; color:#fff; }
+  .part-title h2 { margin:0; } .part-title p { margin:4px 0 0; opacity:.9; }
+  .pa { background:#0d6efd; } .pb { background:#198754; } .pc { background:#6c757d; }
+  .roadmap { display:grid; grid-template-columns:repeat(auto-fit,minmax(180px,1fr)); gap:10px; margin:12px 0; }
+  .roadmap div { border:1px solid var(--line); border-radius:10px; padding:10px; background:#fff; font-size:.88rem; }
+  .roadmap b { display:block; color:var(--b); }
+  #search { width:100%; padding:7px 10px; border:1px solid var(--line); border-radius:8px; margin-bottom:6px; }
+  .hidden-by-search { display:none; }
+  @media (max-width: 900px) { nav { display:none; } main { padding:16px; } }
+  @media print { nav, label.check, .cmd button, .progress, #search { display:none; } details { display:block; } details > * { display:block; } section.step { break-inside:avoid; } }
+</style>
+</head>
+<body>
+<header>
+  <h1>Guide du projet — Plateforme IoT multiprotocole</h1>
+  <p>Comprendre le projet de A à Z (par quoi commencer, quoi enchaîner, comment terminer), puis l'exécuter étape par étape.</p>
+  <div class="progress"><div id="bar"></div></div>
+  <div class="progress-label" id="bar-label">Progression : 0 %</div>
+</header>
+
+<div class="layout">
+<nav id="nav">
+  <input id="search" type="search" placeholder="Rechercher dans le guide…">
+  <h3>Avant de commencer</h3>
+  <a href="#start"><span class="dot"></span>Comment utiliser ce guide</a>
+  <h3>Partie A — Comprendre</h3>
+  <a href="#a1"><span class="dot"></span>A1. Le sujet et le besoin</a>
+  <a href="#a2"><span class="dot"></span>A2. Les notions IoT de base</a>
+  <a href="#a3"><span class="dot"></span>A3. Vue d'ensemble (architecture)</a>
+  <a href="#a4"><span class="dot"></span>A4. Démarrage et configuration</a>
+  <a href="#a5"><span class="dot"></span>A5. Base de données</a>
+  <a href="#a6"><span class="dot"></span>A6. Le cœur : normalisation</a>
+  <a href="#a7"><span class="dot"></span>A7. Chemin HTTP</a>
+  <a href="#a8"><span class="dot"></span>A8. Chemin MQTT</a>
+  <a href="#a9"><span class="dot"></span>A9. Chemin CoAP</a>
+  <a href="#a10"><span class="dot"></span>A10. Les alertes</a>
+  <a href="#a11"><span class="dot"></span>A11. API de lecture et frontend</a>
+  <a href="#a12"><span class="dot"></span>A12. Simulateurs</a>
+  <a href="#a13"><span class="dot"></span>A13. UML, docs et soutenance</a>
+  <h3>Partie B — Exécuter</h3>
+  <a href="#b1"><span class="dot"></span>B1. Prérequis</a>
+  <a href="#b2"><span class="dot"></span>B2. Environnement Python</a>
+  <a href="#b3"><span class="dot"></span>B3. Fichier .env</a>
+  <a href="#b4"><span class="dot"></span>B4. Broker MQTT (Docker)</a>
+  <a href="#b5"><span class="dot"></span>B5. Lancer le backend</a>
+  <a href="#b6"><span class="dot"></span>B6. Vérifier que tout marche</a>
+  <a href="#b7"><span class="dot"></span>B7. Lancer les simulateurs</a>
+  <a href="#b8"><span class="dot"></span>B8. Scénario de démonstration</a>
+  <a href="#b9"><span class="dot"></span>B9. Tests manuels rapides</a>
+  <a href="#b10"><span class="dot"></span>B10. Arrêter / réinitialiser</a>
+  <h3>Partie C — Aide</h3>
+  <a href="#c1"><span class="dot"></span>C1. Dépannage</a>
+  <a href="#c2"><span class="dot"></span>C2. Après la soutenance</a>
+  <a href="#c3"><span class="dot"></span>C3. Glossaire</a>
+</nav>
+
+<main>
+
+<!-- ===================================================================== -->
+<section class="step" id="start" data-step>
+  <div class="step-head"><h2>Comment utiliser ce guide</h2><label class="check"><input type="checkbox">Lu</label></div>
+  <div class="goal"><b>Principe :</b> on comprend d'abord <b>le besoin</b>, puis <b>la vue d'ensemble</b>, puis on suit <b>le trajet d'une mesure</b> dans le code (de l'appareil jusqu'à l'écran), et on termine par <b>l'exécution</b> et la <b>démonstration</b>.</div>
+  <div class="roadmap">
+    <div><b>1. Commencer</b>A1 → A3 : le sujet, les notions, le schéma global. Aucun code à lire en détail.</div>
+    <div><b>2. Enchaîner</b>A4 → A6 : démarrage, base de données, puis le cœur (la normalisation).</div>
+    <div><b>3. Approfondir</b>A7 → A10 : les 3 protocoles un par un, puis les alertes.</div>
+    <div><b>4. Terminer</b>A11 → A13 : l'interface web, les simulateurs, l'UML et la soutenance.</div>
+    <div><b>5. Pratiquer</b>Partie B : lancer le projet et faire la démo complète.</div>
+  </div>
+  <div class="tip">Conseil : faites la <b>Partie B (B1 → B7)</b> une première fois très tôt, juste après A3. Voir le projet tourner aide énormément à comprendre le code ensuite. Cochez « Lu » / « Fait » au fur et à mesure : la progression est mémorisée dans votre navigateur.</div>
+  <p>Les liens vers les fichiers (<a class="file" href="backend/app/main.py">comme celui-ci</a>) ouvrent le fichier du projet. Ce guide fonctionne <b>hors ligne</b>. Les questions « Testez-vous » à la fin de chaque étape préparent aux questions du jury.</p>
+</section>
+
+<div class="part-title pa"><h2>Partie A — Comprendre le projet</h2><p>De la vision globale au détail du code, dans l'ordre conseillé.</p></div>
+
+<!-- ===================================================================== -->
+<section class="step" id="a1" data-step>
+  <div class="step-head"><h2><span class="num">A1</span>Le sujet et le besoin</h2><label class="check"><input type="checkbox">Lu</label></div>
+  <div class="meta">Durée : ~20 min · Fichiers : documentation uniquement</div>
+  <div class="goal"><b>Objectif :</b> savoir expliquer en 1 minute quel problème le projet résout.</div>
+  <h4>Le problème</h4>
+  <p>Des objets connectés (capteurs de température, d'humidité, de CO2…) envoient des mesures avec des <b>protocoles différents</b> (MQTT, HTTP, CoAP) et des <b>formats de données différents</b>. Sans plateforme commune, il faut écrire un programme spécifique pour chaque capteur : c'est fragile et difficile à faire évoluer.</p>
+  <h4>La solution réalisée</h4>
+  <p>Une plateforme web locale qui <b>reçoit</b> les mesures des 3 protocoles, les <b>transforme dans un format unique</b>, les <b>enregistre</b>, déclenche des <b>alertes</b> selon des seuils, et les <b>affiche</b> (dashboard, monitoring, alertes).</p>
+  <h4>Les 3 exigences à retenir (le jury les demandera)</h4>
+  <table>
+    <tr><th>Exigence</th><th>Ce que ça veut dire</th><th>Comment le projet y répond</th></tr>
+    <tr><td><b>Générique</b></td><td>Ajouter un nouveau type de capteur sans écrire de code.</td><td>Une métrique est un simple texte (<code>"temperature"</code>, <code>"co2"</code>…) et une valeur numérique. Aucune logique « spéciale température ».</td></tr>
+    <tr><td><b>Multiprotocole</b></td><td>MQTT, HTTP et CoAP fonctionnent vraiment.</td><td>3 vrais points d'entrée (client MQTT, route HTTP, serveur CoAP) qui alimentent le même traitement.</td></tr>
+    <tr><td><b>Configurable</b></td><td>Les réglages se font dans l'interface, pas dans le code.</td><td>Appareils, protocoles, topics et règles d'alerte sont enregistrés en base et modifiables via l'UI/API.</td></tr>
+  </table>
+  <h4>À lire, dans cet ordre</h4>
+  <ol class="files">
+    <li><a class="file" href="README.md">README.md</a> — présentation générale.</li>
+    <li><a class="file" href="docs/requirements.md">docs/requirements.md</a> — les exigences.</li>
+    <li><a class="file" href="CLAUDE.md">CLAUDE.md</a> sections 1 et 2 — vision et état actuel.</li>
+  </ol>
+  <details><summary>Testez-vous : pourquoi ne pas faire une application par protocole ?</summary>Parce qu'on dupliquerait le stockage, les alertes et l'affichage 3 fois. Ici, seuls les « points d'entrée » dépendent du protocole ; tout le reste est commun.</details>
+</section>
+
+<!-- ===================================================================== -->
+<section class="step" id="a2" data-step>
+  <div class="step-head"><h2><span class="num">A2</span>Les notions IoT de base</h2><label class="check"><input type="checkbox">Lu</label></div>
+  <div class="meta">Durée : ~30 min · Fichiers : aucun (concepts)</div>
+  <div class="goal"><b>Objectif :</b> comprendre les 3 protocoles et le vocabulaire utilisé partout dans le code.</div>
+  <div class="proto">
+    <div><h5><span class="tag t-http">HTTP</span> REST</h5>Le protocole du web. L'appareil fait une requête <code>POST</code> vers une URL et reçoit une réponse (200 = OK, 404 = inconnu…). Simple, mais assez lourd pour un petit capteur.<br><b>Ici :</b> <code>POST /api/v1/ingest/http/{id}</code></div>
+    <div><h5><span class="tag t-mqtt">MQTT</span> publier / s'abonner</h5>L'appareil <b>publie</b> un message sur un <b>topic</b> (une « adresse » comme <code>iot/devices/1/telemetry</code>) vers un intermédiaire appelé <b>broker</b> (ici Mosquitto). Le backend est <b>abonné</b> à ces topics et reçoit les messages. Pas de réponse à l'appareil. Très léger.<br><b>Joker :</b> <code>+</code> remplace un niveau : <code>iot/devices/+/telemetry</code>.</div>
+    <div><h5><span class="tag t-coap">CoAP</span> « HTTP léger »</h5>Ressemble à HTTP (POST, codes de réponse) mais passe par <b>UDP</b> et est conçu pour les petits appareils. Les codes s'écrivent <code>2.01</code> (créé), <code>4.04</code> (inconnu)…<br><b>Ici :</b> <code>coap://127.0.0.1:5683/iot/devices/{id}/telemetry</code>, servi directement par le backend.</div>
+  </div>
+  <h4>Vocabulaire du projet</h4>
+  <table>
+    <tr><th>Mot</th><th>Signification</th></tr>
+    <tr><td>Appareil (<i>device</i>)</td><td>Un capteur enregistré dans la plateforme, avec son protocole.</td></tr>
+    <tr><td>Payload</td><td>Le contenu du message envoyé (ici du JSON, ex. <code>{"temperature": 25.4}</code>).</td></tr>
+    <tr><td>Métrique</td><td>Le nom de ce qu'on mesure : <code>temperature</code>, <code>humidity</code>, <code>co2</code>…</td></tr>
+    <tr><td>Mesure canonique</td><td>Le format unique interne : appareil, protocole, métrique, valeur, unité, date.</td></tr>
+    <tr><td>Règle d'alerte</td><td>« Si <i>temperature</i> &gt; 30 sur l'appareil 2, alors alerte <i>warning</i> ».</td></tr>
+    <tr><td>Adaptateur</td><td>Petit module qui transforme le message brut d'un protocole en dictionnaire Python.</td></tr>
+  </table>
+  <details><summary>Testez-vous : pourquoi MQTT a besoin d'un broker et pas HTTP ?</summary>En MQTT, l'appareil et le serveur ne se parlent pas directement : ils passent par le broker, qui reçoit les publications et les distribue aux abonnés. En HTTP, l'appareil appelle directement le serveur.</details>
+  <details><summary>Testez-vous : quel protocole ne renvoie aucune réponse à l'appareil ?</summary>MQTT (dans ce projet, publication en QoS 0). HTTP et CoAP renvoient un code de réponse.</details>
+</section>
+
+<!-- ===================================================================== -->
+<section class="step" id="a3" data-step>
+  <div class="step-head"><h2><span class="num">A3</span>Vue d'ensemble : l'architecture</h2><label class="check"><input type="checkbox">Lu</label></div>
+  <div class="meta">Durée : ~30 min · Fichiers : diagrammes + arborescence</div>
+  <div class="goal"><b>Objectif :</b> savoir dessiner de mémoire le trajet d'une mesure.</div>
+  <h4>Le trajet d'une mesure (à retenir absolument)</h4>
+  <div class="flow">
+    <span class="box">Appareil / simulateur</span><span class="arr">→</span>
+    <span class="box">Point d'entrée du protocole<br><small>(route HTTP, client MQTT, serveur CoAP)</small></span><span class="arr">→</span>
+    <span class="box">Adaptateur<br><small>octets → dictionnaire</small></span><span class="arr">→</span>
+    <span class="box"><b>measurement_service</b><br><small>normaliser + valider + enregistrer</small></span><span class="arr">→</span>
+    <span class="box"><b>alert_service</b><br><small>vérifier les seuils</small></span><span class="arr">→</span>
+    <span class="box">SQLite</span><span class="arr">→</span>
+    <span class="box">API de lecture → pages web</span>
+  </div>
+  <div class="ok"><b>Règle d'or de l'architecture :</b> les adaptateurs ne stockent rien et ne connaissent pas les alertes ; le service métier ne connaît pas MQTT/HTTP/CoAP. C'est ce qui rend le projet générique et facile à étendre.</div>
+  <h4>Les dossiers</h4>
+  <table>
+    <tr><th>Dossier</th><th>Rôle</th></tr>
+    <tr><td><code>backend/app/core/</code></td><td>Configuration (lecture du <code>.env</code>) et logs.</td></tr>
+    <tr><td><code>backend/app/db/</code></td><td>Connexion à SQLite et tables (modèles).</td></tr>
+    <tr><td><code>backend/app/schemas/</code></td><td>Format des données entrantes/sortantes de l'API (validation Pydantic).</td></tr>
+    <tr><td><code>backend/app/adapters/</code></td><td>Un adaptateur par protocole.</td></tr>
+    <tr><td><code>backend/app/services/</code></td><td>Logique métier + client MQTT + serveur CoAP.</td></tr>
+    <tr><td><code>backend/app/api/routes/</code></td><td>Routes HTTP de l'API REST.</td></tr>
+    <tr><td><code>frontend/</code></td><td>Pages web (HTML + JavaScript), servies par le backend.</td></tr>
+    <tr><td><code>simulators/</code></td><td>Faux capteurs pour la démonstration.</td></tr>
+    <tr><td><code>uml_diagrams/</code></td><td>Les 7 diagrammes UML.</td></tr>
+    <tr><td><code>mosquitto-docker/</code></td><td>Configuration du broker MQTT lancé dans Docker.</td></tr>
+  </table>
+  <h4>À regarder, dans cet ordre</h4>
+  <ol class="files">
+    <li><a class="file" href="uml_diagrams/images/02_architecture_composants.png">Diagramme de composants</a></li>
+    <li><a class="file" href="uml_diagrams/images/01_cas_utilisation.png">Diagramme de cas d'utilisation</a></li>
+    <li><a class="file" href="docs/architecture.md">docs/architecture.md</a></li>
+  </ol>
+  <div class="tip">👉 C'est le bon moment pour faire <b>B1 à B7</b> et voir le projet fonctionner, puis revenir en A4.</div>
+  <details><summary>Testez-vous : où faudrait-il intervenir pour ajouter un 4e protocole ?</summary>Créer un adaptateur + un point d'entrée (route ou serveur) + un champ de configuration dans <code>Device</code>, puis appeler <code>ingest_measurements</code>. Le stockage et les alertes ne changent pas.</details>
+</section>
+
+<!-- ===================================================================== -->
+<section class="step" id="a4" data-step>
+  <div class="step-head"><h2><span class="num">A4</span>Démarrage et configuration</h2><label class="check"><input type="checkbox">Lu</label></div>
+  <div class="meta">Durée : ~30 min · 3 fichiers</div>
+  <div class="goal"><b>Objectif :</b> savoir ce qui se passe quand on tape <code>uvicorn backend.app.main:app</code>.</div>
+  <ol class="files">
+    <li><a class="file" href=".env.example">.env.example</a> — tous les réglages (base, MQTT, CoAP, préfixe API).</li>
+    <li><a class="file" href="backend/app/core/config.py">backend/app/core/config.py</a> — lit le <code>.env</code> et fournit l'objet <code>settings</code>.</li>
+    <li><a class="file" href="backend/app/main.py">backend/app/main.py</a> — le point d'entrée. Lisez surtout la fonction <code>lifespan</code>.</li>
+  </ol>
+  <h4>Ordre de démarrage (fonction <code>lifespan</code>)</h4>
+  <ol>
+    <li>Création des tables SQLite si elles n'existent pas (<code>create_all</code>).</li>
+    <li>Ajout automatique de 3 appareils de démo si la base est vide (<code>seed_demo_data</code>) : #1 MQTT, #2 HTTP, #3 CoAP.</li>
+    <li>Démarrage du client MQTT (connexion au broker en arrière-plan ; pas de plantage si le broker est absent).</li>
+    <li>Démarrage du serveur CoAP (port UDP 5683).</li>
+    <li>Branchement des routes API (<code>/api/v1/...</code>) et des pages web (<code>/ui</code>).</li>
+  </ol>
+  <p>À l'arrêt (Ctrl+C) : arrêt du serveur CoAP puis du client MQTT.</p>
+  <details><summary>Testez-vous : pourquoi les pages web n'ont pas de problème de CORS ?</summary>Elles sont servies par le même serveur que l'API (même origine <code>http://127.0.0.1:8000</code>).</details>
+</section>
+
+<!-- ===================================================================== -->
+<section class="step" id="a5" data-step>
+  <div class="step-head"><h2><span class="num">A5</span>La base de données</h2><label class="check"><input type="checkbox">Lu</label></div>
+  <div class="meta">Durée : ~30 min · 2 fichiers + diagramme de classes</div>
+  <div class="goal"><b>Objectif :</b> connaître les 4 tables et leurs liens.</div>
+  <ol class="files">
+    <li><a class="file" href="backend/app/db/database.py">backend/app/db/database.py</a> — connexion SQLite, <code>SessionLocal</code>, <code>get_db</code>.</li>
+    <li><a class="file" href="backend/app/db/models.py">backend/app/db/models.py</a> — les tables.</li>
+    <li><a class="file" href="uml_diagrams/images/03_classes_modele_donnees.png">Diagramme de classes</a></li>
+  </ol>
+  <table>
+    <tr><th>Table</th><th>Contient</th><th>Champs clés</th></tr>
+    <tr><td><code>devices</code></td><td>Les appareils</td><td>protocol, is_active, mqtt_topic / http_endpoint_hint / coap_resource</td></tr>
+    <tr><td><code>measurements</code></td><td>Les mesures</td><td>device_id, metric, value, unit, protocol, measured_at</td></tr>
+    <tr><td><code>alert_rules</code></td><td>Les règles de seuil</td><td>metric, operator (gt/gte/lt/lte), threshold, severity, is_active</td></tr>
+    <tr><td><code>alerts</code></td><td>Les alertes déclenchées</td><td>rule_id, value, status (active/resolved)</td></tr>
+  </table>
+  <p>Supprimer un appareil supprime aussi ses mesures, règles et alertes (suppression « en cascade »).</p>
+  <div class="tip"><b>Dates :</b> toutes les dates sont en <b>UTC</b>. La classe <code>DateTime</code> en haut de <code>models.py</code> s'assure que l'API renvoie des dates avec leur fuseau (<code>…Z</code>), pour que le navigateur affiche la bonne heure locale.</div>
+  <details><summary>Testez-vous : pourquoi une alerte garde une copie de la valeur et du seuil ?</summary>Pour garder l'historique exact au moment du déclenchement, même si la règle est modifiée ou supprimée plus tard.</details>
+</section>
+
+<!-- ===================================================================== -->
+<section class="step" id="a6" data-step>
+  <div class="step-head"><h2><span class="num">A6</span>Le cœur : la normalisation des mesures</h2><label class="check"><input type="checkbox">Lu</label></div>
+  <div class="meta">Durée : ~45 min · LE fichier le plus important</div>
+  <div class="goal"><b>Objectif :</b> comprendre comment des formats différents deviennent une mesure unique.</div>
+  <ol class="files">
+    <li><a class="file" href="backend/app/services/measurement_service.py">backend/app/services/measurement_service.py</a> — lisez <code>normalize_payload</code> puis <code>ingest_measurements</code>.</li>
+    <li><a class="file" href="backend/app/schemas/measurement.py">backend/app/schemas/measurement.py</a></li>
+  </ol>
+  <h4>Les 3 formats acceptés</h4>
+  <table>
+    <tr><th>Format</th><th>Exemple</th><th>Résultat</th></tr>
+    <tr><td>Plat (utilisé par les simulateurs)</td><td><code>{"temperature": 25.4, "humidity": 60}</code></td><td>2 mesures</td></tr>
+    <tr><td>Liste</td><td><code>{"measurements": [{"metric":"temperature","value":25.4,"unit":"C"}]}</code></td><td>1 mesure par élément</td></tr>
+    <tr><td>Mesure unique</td><td><code>{"metric":"temperature","value":25.4,"unit":"C"}</code></td><td>1 mesure</td></tr>
+  </table>
+  <p>Un champ <code>timestamp</code> (date ISO 8601) est facultatif ; sinon on prend l'heure actuelle.</p>
+  <h4>Ce que fait <code>ingest_measurements</code></h4>
+  <ol>
+    <li>Vérifie que l'appareil est actif et du bon protocole (sinon <code>PermissionError</code>).</li>
+    <li>Normalise le payload ; refuse les valeurs non numériques, NaN, infinies, ou un payload vide (<code>ValueError</code>).</li>
+    <li>Pour chaque mesure : l'enregistre, puis appelle <code>evaluate_measurement</code> (alertes).</li>
+    <li>Un seul <b>commit</b> à la fin : tout est enregistré, ou rien.</li>
+  </ol>
+  <p>Ensuite, voir le <a class="file" href="uml_diagrams/images/07_activite_mesure_alerte.png">diagramme d'activité</a> qui résume tout ce traitement.</p>
+  <details><summary>Testez-vous : pourquoi c'est ce fichier qui rend le projet « générique » ?</summary>Parce qu'il accepte n'importe quelle clé numérique comme métrique. Un nouveau capteur (ex. <code>"pm25": 12</code>) est stocké, affiché et surveillé sans aucune ligne de code en plus.</details>
+  <details><summary>Testez-vous : que se passe-t-il si une mesure sur deux est invalide ?</summary>Une <code>ValueError</code> est levée pendant la normalisation, avant tout enregistrement : la requête est rejetée (HTTP 422 / CoAP 4.00).</details>
+</section>
+
+<!-- ===================================================================== -->
+<section class="step" id="a7" data-step>
+  <div class="step-head"><h2><span class="num">A7</span>Le chemin HTTP <span class="tag t-http">HTTP</span></h2><label class="check"><input type="checkbox">Lu</label></div>
+  <div class="meta">Durée : ~20 min · Le plus simple : commencez les protocoles par lui</div>
+  <ol class="files">
+    <li><a class="file" href="backend/app/api/routes/ingestion.py">backend/app/api/routes/ingestion.py</a></li>
+    <li><a class="file" href="backend/app/adapters/http_adapter.py">backend/app/adapters/http_adapter.py</a></li>
+    <li><a class="file" href="uml_diagrams/images/04_sequence_http.png">Diagramme de séquence HTTP</a></li>
+  </ol>
+  <table>
+    <tr><th>Cas</th><th>Réponse</th></tr>
+    <tr><td>Succès</td><td><code>200</code> + nombre de mesures acceptées et leurs ids</td></tr>
+    <tr><td>Appareil inconnu</td><td><code>404</code></td></tr>
+    <tr><td>Appareil inactif ou pas en HTTP</td><td><code>400</code></td></tr>
+    <tr><td>Contenu invalide</td><td><code>422</code></td></tr>
+  </table>
+</section>
+
+<!-- ===================================================================== -->
+<section class="step" id="a8" data-step>
+  <div class="step-head"><h2><span class="num">A8</span>Le chemin MQTT <span class="tag t-mqtt">MQTT</span></h2><label class="check"><input type="checkbox">Lu</label></div>
+  <div class="meta">Durée : ~45 min · Le plus subtil (thread + abonnements)</div>
+  <ol class="files">
+    <li><a class="file" href="backend/app/services/mqtt_manager.py">backend/app/services/mqtt_manager.py</a> — dans l'ordre : <code>start</code>, <code>_on_connect</code>, <code>refresh_subscriptions</code>, <code>_on_message</code>.</li>
+    <li><a class="file" href="backend/app/adapters/mqtt_adapter.py">backend/app/adapters/mqtt_adapter.py</a></li>
+    <li><a class="file" href="backend/app/api/routes/devices.py">backend/app/api/routes/devices.py</a> — fonction <code>_sync_mqtt</code>.</li>
+    <li><a class="file" href="uml_diagrams/images/05_sequence_mqtt.png">Diagramme de séquence MQTT</a></li>
+  </ol>
+  <h4>Points importants</h4>
+  <ul>
+    <li>Le client MQTT (bibliothèque paho) tourne dans son <b>propre thread</b> : il ne bloque pas le serveur web.</li>
+    <li>À la connexion : abonnement au joker <code>iot/devices/+/telemetry</code> + aux topics personnalisés (ex. <code>usine/ligne1/temp</code>).</li>
+    <li><b>Anti-doublon :</b> on ne s'abonne pas une 2e fois à un topic déjà couvert par le joker (sinon le broker enverrait 2 copies et chaque mesure serait enregistrée 2 fois — bug corrigé).</li>
+    <li><b>Configuration à chaud :</b> créer/modifier/supprimer un appareil met à jour les abonnements immédiatement, sans redémarrer.</li>
+    <li>L'appareil est reconnu <b>uniquement par son topic configuré</b>. Un message sur un topic inconnu est ignoré (et noté dans les logs).</li>
+    <li>Chaque message ouvre sa propre session de base ; en cas d'erreur : rollback + log, sans plantage.</li>
+  </ul>
+  <details><summary>Testez-vous : pourquoi MQTT ne peut pas renvoyer « 404 » à l'appareil ?</summary>Parce que l'appareil parle au broker, pas au backend, et que la publication n'attend pas de réponse applicative. Les erreurs sont donc seulement journalisées.</details>
+</section>
+
+<!-- ===================================================================== -->
+<section class="step" id="a9" data-step>
+  <div class="step-head"><h2><span class="num">A9</span>Le chemin CoAP <span class="tag t-coap">CoAP</span></h2><label class="check"><input type="checkbox">Lu</label></div>
+  <div class="meta">Durée : ~30 min</div>
+  <ol class="files">
+    <li><a class="file" href="backend/app/services/coap_server.py">backend/app/services/coap_server.py</a> — <code>CoAPManager.start</code>, <code>DynamicCoAPSite</code> (routage), <code>CoAPTelemetryResource._handle</code>.</li>
+    <li><a class="file" href="backend/app/adapters/coap_adapter.py">backend/app/adapters/coap_adapter.py</a></li>
+    <li><a class="file" href="uml_diagrams/images/06_sequence_coap.png">Diagramme de séquence CoAP</a></li>
+  </ol>
+  <ul>
+    <li>Le serveur CoAP (aiocoap) est <b>asynchrone</b> ; la base SQLite est synchrone, donc l'enregistrement est lancé dans un thread (<code>asyncio.to_thread</code>) pour ne pas bloquer.</li>
+    <li>Routage : <code>/iot/devices/{id}/telemetry</code> ou toute ressource configurée sur un appareil.</li>
+  </ul>
+  <table>
+    <tr><th>Code CoAP</th><th>Signification</th></tr>
+    <tr><td><code>2.01</code></td><td>Mesures enregistrées</td></tr>
+    <tr><td><code>4.00</code></td><td>Contenu invalide ou appareil pas en CoAP</td></tr>
+    <tr><td><code>4.03</code></td><td>Appareil désactivé</td></tr>
+    <tr><td><code>4.04</code></td><td>Appareil inconnu</td></tr>
+    <tr><td><code>5.00</code></td><td>Erreur interne inattendue</td></tr>
+  </table>
+</section>
+
+<!-- ===================================================================== -->
+<section class="step" id="a10" data-step>
+  <div class="step-head"><h2><span class="num">A10</span>Les alertes</h2><label class="check"><input type="checkbox">Lu</label></div>
+  <div class="meta">Durée : ~30 min</div>
+  <ol class="files">
+    <li><a class="file" href="backend/app/services/alert_service.py">backend/app/services/alert_service.py</a> — <code>_matches</code> puis <code>evaluate_measurement</code>.</li>
+    <li><a class="file" href="backend/app/api/routes/alerts.py">backend/app/api/routes/alerts.py</a> — CRUD des règles, résolution manuelle.</li>
+    <li><a class="file" href="backend/app/schemas/alert.py">backend/app/schemas/alert.py</a></li>
+  </ol>
+  <table>
+    <tr><th>Situation à l'arrivée d'une mesure</th><th>Action</th></tr>
+    <tr><td>Condition vraie, aucune alerte active pour la règle</td><td>Créer une alerte <b>active</b></td></tr>
+    <tr><td>Condition vraie, alerte déjà active</td><td>Rien (<b>anti-doublon</b>)</td></tr>
+    <tr><td>Condition fausse, alerte active</td><td>Passer l'alerte en <b>resolved</b> (résolution automatique)</td></tr>
+    <tr><td>Condition fausse, pas d'alerte</td><td>Rien</td></tr>
+  </table>
+  <p>Désactiver une règle résout aussi son alerte en cours. Une règle ne peut être créée que pour un appareil existant (sinon 404).</p>
+  <details><summary>Testez-vous : pourquoi les alertes sont « communes aux 3 protocoles » ?</summary>Parce qu'elles sont évaluées dans <code>ingest_measurements</code>, que les 3 protocoles appellent. Le moteur d'alertes ne sait même pas d'où vient la mesure.</details>
+</section>
+
+<!-- ===================================================================== -->
+<section class="step" id="a11" data-step>
+  <div class="step-head"><h2><span class="num">A11</span>L'API de lecture et le frontend</h2><label class="check"><input type="checkbox">Lu</label></div>
+  <div class="meta">Durée : ~45 min</div>
+  <h4>Backend (routes)</h4>
+  <ol class="files">
+    <li><a class="file" href="backend/app/api/routes/devices.py">devices.py</a> — CRUD appareils.</li>
+    <li><a class="file" href="backend/app/services/device_service.py">device_service.py</a> — règles de cohérence (topic obligatoire en MQTT, remplacement de <code>{id}</code>…).</li>
+    <li><a class="file" href="backend/app/api/routes/measurements.py">measurements.py</a> — filtres appareil/métrique/période.</li>
+    <li><a class="file" href="backend/app/api/routes/dashboard.py">dashboard.py</a> — statistiques.</li>
+  </ol>
+  <p>Toute l'API est documentée et testable sur <b>http://127.0.0.1:8000/docs</b> (Swagger).</p>
+  <h4>Frontend (pages)</h4>
+  <ol class="files">
+    <li><a class="file" href="frontend/js/api.js">frontend/js/api.js</a> — fonctions communes (appel API, erreurs lisibles, dates, actualisation auto). À lire en premier.</li>
+    <li><a class="file" href="frontend/index.html">index.html</a> — Dashboard.</li>
+    <li><a class="file" href="frontend/devices.html">devices.html</a> + <a class="file" href="frontend/device-form.html">device-form.html</a> — appareils (le formulaire change selon le protocole).</li>
+    <li><a class="file" href="frontend/monitoring.html">monitoring.html</a> — mesures, filtres (dont période), graphique.</li>
+    <li><a class="file" href="frontend/alerts.html">alerts.html</a> — règles (création, modification, activation) et alertes.</li>
+  </ol>
+  <div class="tip">Dashboard, Monitoring et Alertes s'actualisent toutes les 5 s (interrupteur en haut à droite) : les mesures des simulateurs apparaissent en direct. Bootstrap et Chart.js viennent d'internet (CDN) : prévoyez une connexion le jour de la démo.</div>
+</section>
+
+<!-- ===================================================================== -->
+<section class="step" id="a12" data-step>
+  <div class="step-head"><h2><span class="num">A12</span>Les simulateurs</h2><label class="check"><input type="checkbox">Lu</label></div>
+  <div class="meta">Durée : ~15 min</div>
+  <ol class="files">
+    <li><a class="file" href="simulators/http_device.py">http_device.py</a> — envoie <code>temperature</code> + <code>humidity</code> en HTTP (appareil #2 par défaut).</li>
+    <li><a class="file" href="simulators/mqtt_device.py">mqtt_device.py</a> — publie <code>temperature</code> sur <code>iot/devices/1/telemetry</code>.</li>
+    <li><a class="file" href="simulators/coap_device.py">coap_device.py</a> — envoie <code>co2</code> + <code>temperature</code> en CoAP (appareil #3).</li>
+    <li><a class="file" href="scripts/seed.py">scripts/seed.py</a> — crée les 3 appareils de démo (sans doublon).</li>
+  </ol>
+  <p>Tous envoient une mesure toutes les 5 s (option <code>--interval</code>) au format « plat » avec un <code>timestamp</code> UTC.</p>
+</section>
+
+<!-- ===================================================================== -->
+<section class="step" id="a13" data-step>
+  <div class="step-head"><h2><span class="num">A13</span>UML, documentation et préparation de la soutenance</h2><label class="check"><input type="checkbox">Lu</label></div>
+  <div class="meta">Durée : ~1 h · Pour terminer la compréhension</div>
+  <ol class="files">
+    <li><a class="file" href="uml_diagrams/README.md">uml_diagrams/README.md</a> + les 7 images dans <code>uml_diagrams/images/</code>.</li>
+    <li><a class="file" href="docs/decisions.md">docs/decisions.md</a> — pourquoi ces choix techniques.</li>
+    <li><a class="file" href="docs/demo-script.md">docs/demo-script.md</a> — le déroulé de démo.</li>
+    <li><a class="file" href="docs/defense-qa.md">docs/defense-qa.md</a> — questions/réponses pour le jury.</li>
+    <li><a class="file" href="docs/manual-checks.md">docs/manual-checks.md</a> — vérifications manuelles.</li>
+    <li><a class="file" href="CLAUDE.md">CLAUDE.md</a> section 15 — limites connues (à assumer devant le jury).</li>
+  </ol>
+  <h4>Limites à connaître et à présenter honnêtement</h4>
+  <ul>
+    <li>Pas d'authentification (ni HTTP, ni MQTT, ni CoAP/DTLS) : prototype local.</li>
+    <li>SQLite et SQLAlchemy synchrone : simple et fiable pour un prototype, pas pour des milliers d'appareils.</li>
+    <li>Pas de migrations (Alembic) : pour changer les tables en dev, on supprime <code>data/iot_platform.db</code>.</li>
+    <li>Pas de tests automatisés (contrainte du projet) : vérifications manuelles documentées.</li>
+  </ul>
+  <div class="ok"><b>Vous avez terminé la partie compréhension</b> si vous savez : expliquer les 3 exigences, dessiner le trajet d'une mesure, citer le rôle de chaque dossier, expliquer l'anti-doublon MQTT et la logique des alertes.</div>
+</section>
+
+<div class="part-title pb"><h2>Partie B — Exécuter le projet</h2><p>Commandes Windows PowerShell, à lancer depuis le dossier du projet.</p></div>
+
+<!-- ===================================================================== -->
+<section class="step part-b" id="b1" data-step>
+  <div class="step-head"><h2><span class="num">B1</span>Prérequis</h2><label class="check"><input type="checkbox">Fait</label></div>
+  <ul>
+    <li><b>Python 3.11 ou 3.12</b> (testé avec 3.11). Éviter les versions trop récentes pour lesquelles certaines bibliothèques n'ont pas encore de version prête.</li>
+    <li><b>Docker Desktop</b> démarré (pour le broker MQTT).</li>
+    <li>Une connexion internet (installation des bibliothèques, et Bootstrap/Chart.js dans les pages).</li>
+  </ul>
+  <div class="cmd"><span class="lbl">Vérifier les versions</span>py -3.11 --version
+docker --version</div>
+  <div class="cmd"><span class="lbl">Aller dans le dossier du projet</span>cd "C:\Users\lenovo\Desktop\S9\PFA\Projet-PFA-5eme"</div>
+</section>
+
+<!-- ===================================================================== -->
+<section class="step part-b" id="b2" data-step>
+  <div class="step-head"><h2><span class="num">B2</span>Créer l'environnement Python</h2><label class="check"><input type="checkbox">Fait</label></div>
+  <p>Un « environnement virtuel » (<code>.venv</code>) isole les bibliothèques du projet. À faire <b>une seule fois</b>.</p>
+  <div class="cmd"><span class="lbl">1. Créer l'environnement</span>py -3.11 -m venv .venv</div>
+  <div class="cmd"><span class="lbl">2. L'activer (à refaire dans chaque nouveau terminal)</span>.venv\Scripts\Activate.ps1</div>
+  <div class="cmd"><span class="lbl">3. Installer les bibliothèques</span>pip install -r requirements.txt</div>
+  <div class="ok">Signe que c'est bon : le terminal affiche <code>(.venv)</code> au début de la ligne.</div>
+  <div class="warn">Si l'activation est refusée (« l'exécution de scripts est désactivée »), voir <a href="#c1">C1. Dépannage</a>.</div>
+</section>
+
+<!-- ===================================================================== -->
+<section class="step part-b" id="b3" data-step>
+  <div class="step-head"><h2><span class="num">B3</span>Créer le fichier .env</h2><label class="check"><input type="checkbox">Fait</label></div>
+  <div class="cmd"><span class="lbl">Copier le modèle (une seule fois)</span>Copy-Item .env.example .env</div>
+  <p>Les valeurs par défaut conviennent : base dans <code>data/iot_platform.db</code>, MQTT sur <code>127.0.0.1:1883</code>, CoAP sur <code>127.0.0.1:5683</code>.</p>
+</section>
+
+<!-- ===================================================================== -->
+<section class="step part-b" id="b4" data-step>
+  <div class="step-head"><h2><span class="num">B4</span>Démarrer le broker MQTT (Mosquitto dans Docker)</h2><label class="check"><input type="checkbox">Fait</label></div>
+  <p>Le conteneur <code>pfa-mosquitto</code> existe déjà et redémarre avec Docker Desktop. Vérifiez qu'il tourne :</p>
+  <div class="cmd"><span class="lbl">Vérifier</span>docker ps --filter name=pfa-mosquitto</div>
+  <div class="cmd"><span class="lbl">S'il est arrêté : le relancer</span>docker start pfa-mosquitto</div>
+  <details><summary>S'il n'existe plus (supprimé) : le recréer</summary>
+    <div class="cmd"><span class="lbl">Recréer le conteneur (depuis le dossier du projet)</span>docker run -d --name pfa-mosquitto --restart unless-stopped -p 127.0.0.1:1883:1883 -v "${PWD}\mosquitto-docker\mosquitto.conf:/mosquitto/config/mosquitto.conf:ro" eclipse-mosquitto:2</div>
+    <p>La configuration (<a class="file" href="mosquitto-docker/mosquitto.conf">mosquitto.conf</a>) ouvre le port 1883 sans mot de passe, uniquement sur votre PC.</p>
+  </details>
+  <div class="tip">Sans broker, le projet démarre quand même : HTTP et CoAP fonctionnent, seul MQTT est indisponible (badge « MQTT déconnecté »).</div>
+</section>
+
+<!-- ===================================================================== -->
+<section class="step part-b" id="b5" data-step>
+  <div class="step-head"><h2><span class="num">B5</span>Lancer le backend</h2><label class="check"><input type="checkbox">Fait</label></div>
+  <div class="cmd"><span class="lbl">Terminal 1 (venv activé)</span>uvicorn backend.app.main:app --reload</div>
+  <p>Dans les logs, vous devez voir notamment :</p>
+  <ul>
+    <li><code>Abonné au topic MQTT: iot/devices/+/telemetry</code> (MQTT connecté)</li>
+    <li>une ligne indiquant que le serveur CoAP écoute sur le port 5683</li>
+    <li><code>Uvicorn running on http://127.0.0.1:8000</code></li>
+  </ul>
+  <p>Au premier lancement, le dossier <code>data/</code> et les 3 appareils de démo sont créés automatiquement.</p>
+</section>
+
+<!-- ===================================================================== -->
+<section class="step part-b" id="b6" data-step>
+  <div class="step-head"><h2><span class="num">B6</span>Vérifier que tout marche</h2><label class="check"><input type="checkbox">Fait</label></div>
+  <table>
+    <tr><th>Adresse</th><th>Ce qu'on doit voir</th></tr>
+    <tr><td><a href="http://127.0.0.1:8000/">http://127.0.0.1:8000/</a></td><td>Le dashboard ; en haut à droite « API OK · MQTT connecté · CoAP actif »</td></tr>
+    <tr><td><a href="http://127.0.0.1:8000/health">http://127.0.0.1:8000/health</a></td><td><code>"status":"ok"</code>, <code>"connected":true</code>, <code>"running":true</code></td></tr>
+    <tr><td><a href="http://127.0.0.1:8000/docs">http://127.0.0.1:8000/docs</a></td><td>La documentation interactive de l'API (Swagger)</td></tr>
+  </table>
+  <div class="cmd"><span class="lbl">Ou depuis un terminal</span>Invoke-RestMethod http://127.0.0.1:8000/health | ConvertTo-Json</div>
+</section>
+
+<!-- ===================================================================== -->
+<section class="step part-b" id="b7" data-step>
+  <div class="step-head"><h2><span class="num">B7</span>Lancer les 3 simulateurs</h2><label class="check"><input type="checkbox">Fait</label></div>
+  <p>Ouvrez <b>3 nouveaux terminaux</b>, placez-vous dans le dossier du projet et activez le venv dans chacun (<code>.venv\Scripts\Activate.ps1</code>).</p>
+  <div class="cmd"><span class="lbl">Terminal 2 — HTTP (appareil #2)</span>python simulators/http_device.py --url http://127.0.0.1:8000/api/v1/ingest/http/2</div>
+  <div class="cmd"><span class="lbl">Terminal 3 — MQTT (appareil #1)</span>python simulators/mqtt_device.py --host 127.0.0.1 --port 1883 --topic iot/devices/1/telemetry</div>
+  <div class="cmd"><span class="lbl">Terminal 4 — CoAP (appareil #3)</span>python simulators/coap_device.py --host 127.0.0.1 --port 5683 --device-id 3</div>
+  <div class="ok">Ouvrez le dashboard : le compteur de mesures augmente toutes les 5 s et le graphique « par protocole » montre les 3 couleurs MQTT / HTTP / COAP.</div>
+  <div class="tip">Les numéros #1, #2, #3 sont ceux des appareils de démo créés sur une base neuve. Vérifiez-les dans la page « Appareils » si vous avez supprimé ou recréé des appareils.</div>
+</section>
+
+<!-- ===================================================================== -->
+<section class="step part-b" id="b8" data-step>
+  <div class="step-head"><h2><span class="num">B8</span>Scénario de démonstration (soutenance)</h2><label class="check"><input type="checkbox">Fait</label></div>
+  <div class="meta">Durée : ~10 min · Backend + broker + 3 simulateurs lancés</div>
+  <ol>
+    <li><b>Dashboard</b> : montrer les compteurs, la répartition par protocole et les dernières mesures qui arrivent en direct.<br><i>Message clé : 3 protocoles, un seul modèle de données.</i></li>
+    <li><b>Appareils</b> : montrer les 3 appareils et leur configuration propre (topic, endpoint, ressource).</li>
+    <li><b>Ajouter un appareil</b> (généricité + configuration à chaud) : créer « Capteur Usine », type <code>pressure_sensor</code>, protocole MQTT, topic <code>usine/ligne1/pression</code>. Puis, dans un terminal :
+      <div class="cmd"><span class="lbl">Envoyer des mesures sur ce nouveau topic (sans redémarrer le backend)</span>python simulators/mqtt_device.py --topic usine/ligne1/pression --interval 2</div>
+      Les mesures arrivent immédiatement : aucun code ajouté, aucun redémarrage.</li>
+    <li><b>Monitoring</b> : choisir un appareil, la métrique <code>temperature</code>, « Dernière heure » → graphique en direct.</li>
+    <li><b>Alertes</b> : créer la règle <i>appareil #2, temperature, gt, 25, warning</i>. Dans les secondes qui suivent, une alerte active apparaît (le simulateur HTTP envoie 18–32 °C). Quand une valeur repasse sous 25, l'alerte passe en <b>resolved</b> toute seule.</li>
+    <li>Cliquer <b>Modifier</b> sur la règle pour changer le seuil (ex. 30), puis <b>Désactiver</b> : l'alerte en cours se résout.</li>
+    <li>Montrer la même règle appliquée à un appareil <b>CoAP</b> (#3, temperature) : les alertes sont communes aux 3 protocoles.</li>
+    <li>(Option) <b>Swagger</b> <code>/docs</code> : montrer l'API, et les <a class="file" href="uml_diagrams/index.html">diagrammes UML</a>.</li>
+  </ol>
+</section>
+
+<!-- ===================================================================== -->
+<section class="step part-b" id="b9" data-step>
+  <div class="step-head"><h2><span class="num">B9</span>Tests manuels rapides (sans simulateur)</h2><label class="check"><input type="checkbox">Fait</label></div>
+  <div class="cmd"><span class="lbl">HTTP : envoyer 2 mesures à l'appareil #2</span>Invoke-RestMethod -Method Post -Uri http://127.0.0.1:8000/api/v1/ingest/http/2 -ContentType "application/json" -Body '{"temperature": 25, "humidity": 50}'</div>
+  <div class="cmd"><span class="lbl">HTTP : contenu invalide → erreur 422 attendue</span>Invoke-RestMethod -Method Post -Uri http://127.0.0.1:8000/api/v1/ingest/http/2 -ContentType "application/json" -Body '{"temperature": "chaud"}'</div>
+  <div class="cmd"><span class="lbl">CoAP : 3 envois rapides</span>python simulators/coap_device.py --device-id 3 --interval 1</div>
+  <div class="cmd"><span class="lbl">MQTT : 1 message = 1 mesure (vérifier le compteur du dashboard)</span>python simulators/mqtt_device.py --topic iot/devices/1/telemetry --interval 2</div>
+  <div class="cmd"><span class="lbl">Lire les 5 dernières mesures</span>Invoke-RestMethod "http://127.0.0.1:8000/api/v1/measurements/latest?limit=5" | Format-Table</div>
+  <p>Arrêter un simulateur : <b>Ctrl+C</b> dans son terminal. La liste complète des vérifications est dans <a class="file" href="docs/manual-checks.md">docs/manual-checks.md</a>.</p>
+</section>
+
+<!-- ===================================================================== -->
+<section class="step part-b" id="b10" data-step>
+  <div class="step-head"><h2><span class="num">B10</span>Arrêter et réinitialiser</h2><label class="check"><input type="checkbox">Fait</label></div>
+  <ol>
+    <li><b>Ctrl+C</b> dans chaque terminal de simulateur, puis dans le terminal du backend.</li>
+    <li>Le broker peut rester allumé (il consomme très peu). Pour l'arrêter :
+      <div class="cmd"><span class="lbl">Arrêter le broker (sans le supprimer)</span>docker stop pfa-mosquitto</div></li>
+    <li>Repartir d'une base vide (toutes les mesures, règles et alertes sont effacées ; les 3 appareils de démo seront recréés au prochain lancement) :
+      <div class="cmd"><span class="lbl">Backend arrêté d'abord</span>Remove-Item data\iot_platform.db</div></li>
+  </ol>
+</section>
+
+<div class="part-title pc"><h2>Partie C — Aide</h2><p>Problèmes fréquents, nettoyage, vocabulaire.</p></div>
+
+<!-- ===================================================================== -->
+<section class="step" id="c1" data-step>
+  <div class="step-head"><h2><span class="num" style="background:#6c757d">C1</span>Dépannage</h2><label class="check"><input type="checkbox">Lu</label></div>
+  <table>
+    <tr><th>Symptôme</th><th>Cause probable</th><th>Solution</th></tr>
+    <tr><td><code>Activate.ps1</code> refusé (« exécution de scripts désactivée »)</td><td>Politique de sécurité PowerShell</td><td>Autoriser pour ce terminal seulement : <code>Set-ExecutionPolicy -Scope Process -ExecutionPolicy Bypass</code> puis réactiver.</td></tr>
+    <tr><td>Badge « MQTT déconnecté »</td><td>Broker arrêté ou Docker Desktop fermé</td><td>Démarrer Docker Desktop puis <code>docker start pfa-mosquitto</code>. Le backend se reconnecte tout seul (jusqu'à ~1 min).</td></tr>
+    <tr><td>Le simulateur MQTT tourne mais aucune mesure</td><td>Topic qui ne correspond à aucun appareil MQTT actif</td><td>Vérifier dans « Appareils » le topic exact et que l'appareil est actif ; regarder les logs du backend (« ignoré »).</td></tr>
+    <tr><td>HTTP renvoie 404</td><td>Mauvais numéro d'appareil dans l'URL</td><td>Vérifier l'id dans « Appareils ».</td></tr>
+    <tr><td>HTTP renvoie 400 / CoAP 4.03</td><td>Appareil désactivé ou mauvais protocole</td><td>Activer l'appareil ou utiliser le bon protocole.</td></tr>
+    <tr><td><code>Address already in use</code> (port 8000)</td><td>Un autre backend tourne déjà</td><td>Fermer l'autre terminal, ou lancer avec <code>--port 8001</code>.</td></tr>
+    <tr><td>Erreur au démarrage CoAP</td><td>Port UDP 5683 déjà utilisé</td><td>Fermer l'autre programme, ou changer <code>COAP_PORT</code> dans <code>.env</code> (et dans le simulateur).</td></tr>
+    <tr><td>Pages sans mise en forme / sans graphique</td><td>Pas d'internet (Bootstrap, Chart.js en CDN)</td><td>Se connecter à internet ; les données restent correctes.</td></tr>
+    <tr><td><code>ModuleNotFoundError</code></td><td>venv non activé</td><td><code>.venv\Scripts\Activate.ps1</code> puis relancer.</td></tr>
+    <tr><td>Erreur après modification des tables</td><td>Ancienne base incompatible</td><td>Supprimer <code>data\iot_platform.db</code> (voir B10).</td></tr>
+  </table>
+</section>
+
+<!-- ===================================================================== -->
+<section class="step" id="c2" data-step>
+  <div class="step-head"><h2><span class="num" style="background:#6c757d">C2</span>Après la soutenance : tout nettoyer</h2><label class="check"><input type="checkbox">Lu</label></div>
+  <div class="cmd"><span class="lbl">1. Supprimer le conteneur Mosquitto</span>docker rm -f pfa-mosquitto</div>
+  <div class="cmd"><span class="lbl">2. Supprimer l'image Mosquitto téléchargée</span>docker rmi eclipse-mosquitto:2</div>
+  <div class="cmd"><span class="lbl">3. (Optionnel) Supprimer la configuration du broker</span>Remove-Item -Recurse -Force mosquitto-docker</div>
+  <div class="cmd"><span class="lbl">4. (Optionnel) Supprimer l'environnement Python et la base</span>Remove-Item -Recurse -Force .venv, data</div>
+</section>
+
+<!-- ===================================================================== -->
+<section class="step" id="c3" data-step>
+  <div class="step-head"><h2><span class="num" style="background:#6c757d">C3</span>Glossaire</h2><label class="check"><input type="checkbox">Lu</label></div>
+  <table>
+    <tr><th>Terme</th><th>Explication simple</th></tr>
+    <tr><td>API REST</td><td>Ensemble d'adresses web (URL) qui renvoient ou modifient des données en JSON.</td></tr>
+    <tr><td>FastAPI</td><td>Bibliothèque Python qui crée l'API et valide automatiquement les données.</td></tr>
+    <tr><td>Uvicorn</td><td>Le serveur qui fait tourner l'application FastAPI.</td></tr>
+    <tr><td>SQLAlchemy / ORM</td><td>Permet de manipuler la base avec des classes Python au lieu d'écrire du SQL.</td></tr>
+    <tr><td>Pydantic / schéma</td><td>Description du format attendu d'une donnée ; rejette automatiquement ce qui ne correspond pas (erreur 422).</td></tr>
+    <tr><td>Broker</td><td>Intermédiaire MQTT qui reçoit les messages publiés et les distribue aux abonnés (ici Mosquitto).</td></tr>
+    <tr><td>Topic</td><td>« Adresse » d'un message MQTT, ex. <code>iot/devices/1/telemetry</code>.</td></tr>
+    <tr><td>QoS</td><td>Niveau de garantie de livraison MQTT (0 = au plus une fois, sans accusé).</td></tr>
+    <tr><td>UDP</td><td>Mode d'envoi réseau léger, sans connexion (utilisé par CoAP).</td></tr>
+    <tr><td>Thread</td><td>Tâche qui s'exécute en parallèle dans le même programme (le client MQTT en a un).</td></tr>
+    <tr><td>Asynchrone (async)</td><td>Code qui peut attendre (le réseau) sans bloquer le reste (le serveur CoAP).</td></tr>
+    <tr><td>Commit / rollback</td><td>Valider définitivement les changements en base / les annuler en cas d'erreur.</td></tr>
+    <tr><td>Normalisation</td><td>Transformer des formats différents en un format unique.</td></tr>
+    <tr><td>Docker / conteneur</td><td>Programme emballé avec tout ce dont il a besoin, lancé isolé et supprimable proprement.</td></tr>
+    <tr><td>CDN</td><td>Serveur internet qui fournit des bibliothèques (Bootstrap, Chart.js, Mermaid).</td></tr>
+    <tr><td>UTC</td><td>Heure universelle de référence ; l'interface la convertit en heure locale.</td></tr>
+  </table>
+</section>
+
+</main>
+</div>
+
+<script>
+// --- Cases à cocher mémorisées dans le navigateur (localStorage) ---
+const KEY = "guide-pfa-iot-progress";
+const saved = JSON.parse(localStorage.getItem(KEY) || "{}");
+const steps = [...document.querySelectorAll("section[data-step]")];
+
+function refresh() {
+  let done = 0;
+  for (const s of steps) {
+    const box = s.querySelector("label.check input");
+    const ok = box && box.checked;
+    s.classList.toggle("done", !!ok);
+    const link = document.querySelector(`nav a[href="#${s.id}"]`);
+    if (link) link.classList.toggle("done", !!ok);
+    if (ok) done++;
+  }
+  const pct = Math.round(done / steps.length * 100);
+  document.getElementById("bar").style.width = pct + "%";
+  document.getElementById("bar-label").textContent = `Progression : ${pct} % (${done}/${steps.length} étapes)`;
+}
+for (const s of steps) {
+  const box = s.querySelector("label.check input");
+  if (!box) continue;
+  box.checked = !!saved[s.id];
+  box.addEventListener("change", () => { saved[s.id] = box.checked; localStorage.setItem(KEY, JSON.stringify(saved)); refresh(); });
+}
+refresh();
+
+// --- Bouton "Copier" sur chaque commande ---
+for (const c of document.querySelectorAll(".cmd")) {
+  const b = document.createElement("button");
+  b.textContent = "Copier";
+  b.addEventListener("click", async () => {
+    const text = [...c.childNodes].filter(n => n.nodeType === Node.TEXT_NODE).map(n => n.textContent).join("").trim();
+    try { await navigator.clipboard.writeText(text); b.textContent = "Copié ✓"; }
+    catch { b.textContent = "Sélectionnez le texte"; }
+    setTimeout(() => b.textContent = "Copier", 1500);
+  });
+  c.appendChild(b);
+}
+
+// --- Lien actif dans le menu selon la section visible ---
+const links = [...document.querySelectorAll("nav a")];
+const obs = new IntersectionObserver(entries => {
+  for (const e of entries) if (e.isIntersecting) {
+    links.forEach(a => a.classList.toggle("active", a.getAttribute("href") === "#" + e.target.id));
+  }
+}, { rootMargin: "-20% 0px -70% 0px" });
+steps.forEach(s => obs.observe(s));
+
+// --- Recherche : n'affiche que les étapes contenant le texte ---
+document.getElementById("search").addEventListener("input", e => {
+  const q = e.target.value.trim().toLowerCase();
+  for (const s of steps) s.classList.toggle("hidden-by-search", q && !s.textContent.toLowerCase().includes(q));
+  document.querySelectorAll(".part-title").forEach(p => p.style.display = q ? "none" : "");
+});
+</script>
+</body>
+</html>

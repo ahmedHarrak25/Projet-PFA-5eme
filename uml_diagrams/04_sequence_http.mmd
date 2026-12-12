@@ -1,0 +1,41 @@
+---
+title: 4. Diagramme de séquence — ingestion HTTP
+---
+sequenceDiagram
+    autonumber
+    participant D as Appareil / http_device.py
+    participant R as Route ingestion<br/>(FastAPI)
+    participant DS as device_service
+    participant A as HTTPAdapter
+    participant MS as measurement_service
+    participant AS as alert_service
+    participant DB as SQLite
+
+    D->>R: POST /api/v1/ingest/http/{id}<br/>{"temperature": 25.4, "humidity": 60, "timestamp": "..."}
+    R->>DS: get_device(id)
+    DS->>DB: SELECT device
+    DB-->>DS: Device
+    alt appareil inconnu
+        R-->>D: 404 Appareil introuvable
+    else appareil inactif ou protocole ≠ HTTP
+        R-->>D: 400 Bad Request
+    else appareil HTTP actif
+        R->>A: parse_message(body)
+        A-->>R: dict (contenu JSON vérifié)
+        R->>MS: ingest_measurements(db, device, payload, "HTTP")
+        MS->>MS: normalize_payload() → liste de mesures canoniques
+        alt contenu invalide (vide, valeur non numérique…)
+            MS-->>R: ValueError
+            R-->>D: 422 Unprocessable Entity
+        else contenu valide
+            loop pour chaque mesure
+                MS->>DB: INSERT measurement (flush)
+                MS->>AS: evaluate_measurement(mesure)
+                AS->>DB: règles actives (device, métrique)
+                AS->>DB: INSERT alerte / passage en "resolved" si besoin
+            end
+            MS->>DB: COMMIT (un seul pour toute la requête)
+            MS-->>R: liste des Measurement
+            R-->>D: 200 {"status":"success","accepted_measurements":2,"measurement_ids":[…]}
+        end
+    end

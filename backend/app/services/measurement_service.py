@@ -1,3 +1,20 @@
+# =============================================================================
+# measurement_service.py — LE CŒUR DE LA PLATEFORME
+# -----------------------------------------------------------------------------
+# Toutes les mesures passent par ici, qu'elles viennent de MQTT, HTTP ou CoAP.
+# Ce service :
+#   1. NORMALISE : transforme les différents formats JSON reçus en une liste
+#      de mesures ayant toutes la même forme (le "modèle canonique") :
+#        {device_id, protocol, metric, value, unit, measured_at}
+#   2. VALIDE : refuse les valeurs qui ne sont pas des nombres, les dates
+#      invalides, les appareils désactivés...
+#   3. ENREGISTRE les mesures dans la table `measurements`.
+#   4. Lance l'ÉVALUATION DES ALERTES pour chaque mesure.
+#
+# Comme les 3 protocoles utilisent ce même code, le stockage, les alertes et
+# l'affichage fonctionnent pareil pour tous : c'est la "généricité".
+# =============================================================================
+
 from datetime import datetime, timezone
 from typing import Any
 import math
@@ -8,6 +25,8 @@ from backend.app.db.models import Device, Measurement
 from backend.app.services.alert_service import evaluate_measurement
 
 
+# Clés qui ont un rôle spécial : elles ne sont jamais prises pour un nom de mesure.
+# Ex : dans {"temperature": 25, "timestamp": "..."}, "timestamp" n'est pas une mesure.
 RESERVED_KEYS = {"timestamp", "measured_at", "measurements", "metric", "value", "unit", "device_id", "protocol"}
 
 
@@ -16,23 +35,29 @@ def _utcnow() -> datetime:
 
 
 def _parse_timestamp(value: Any) -> datetime:
+    """Lit une date au format ISO 8601 (ex : "2026-12-09T14:30:00Z") et la convertit en UTC.
+    Si aucune date n'est fournie, on prend l'heure actuelle."""
     if value is None:
         return _utcnow()
     if isinstance(value, datetime):
         dt = value
     elif isinstance(value, str):
         s = value.strip()
+        # Le "Z" final signifie UTC ; Python préfère l'écriture "+00:00"
         if s.endswith("Z"):
             s = s[:-1] + "+00:00"
-        dt = datetime.fromisoformat(s)
+        dt = datetime.fromisoformat(s)  # lève ValueError si la date est mal écrite
     else:
         raise ValueError("timestamp invalide")
     if dt.tzinfo is None:
+        # date sans fuseau horaire : on considère qu'elle est déjà en UTC
         dt = dt.replace(tzinfo=timezone.utc)
     return dt.astimezone(timezone.utc)
 
 
 def _finite_number(v: Any) -> float:
+    """Vérifie qu'une valeur est un vrai nombre "fini".
+    Refuse : True/False, None, du texte, NaN ("pas un nombre") et l'infini."""
     if isinstance(v, bool) or v is None:
         raise ValueError("valeur de mesure non numérique")
     try:
@@ -45,8 +70,16 @@ def _finite_number(v: Any) -> float:
 
 
 def normalize_payload(payload: dict[str, Any], device: Device, protocol: str) -> list[dict[str, Any]]:
-    """Return list of canonical measurement dicts."""
+    """Transforme le JSON reçu en liste de mesures "canoniques" (même forme pour tous).
+
+    3 formats d'entrée sont acceptés :
+      Format 1 (liste)  : {"measurements": [{"metric": "temperature", "value": 25.4, "unit": "C"}]}
+      Format 2 (unique) : {"metric": "temperature", "value": 25.4, "unit": "C"}
+      Format 3 (plat)   : {"temperature": 25.4, "humidity": 60}   <- utilisé par les simulateurs
+    Return list of canonical measurement dicts.
+    """
     protocol = protocol.upper()
+    # Date commune à toutes les mesures du message (ou maintenant si absente)
     ts = _parse_timestamp(payload.get("measured_at") or payload.get("timestamp"))
     items: list[dict[str, Any]] = []
 
@@ -62,6 +95,7 @@ def normalize_payload(payload: dict[str, Any], device: Device, protocol: str) ->
             unit = m.get("unit")
             if unit is not None and not isinstance(unit, str):
                 raise ValueError("unit invalide")
+            # chaque mesure de la liste peut avoir sa propre date
             m_ts = _parse_timestamp(m.get("measured_at") or m.get("timestamp") or ts)
             items.append({
                 "device_id": device.id,
@@ -93,6 +127,8 @@ def normalize_payload(payload: dict[str, Any], device: Device, protocol: str) ->
         return items
 
     # Format 3: flat numeric fields (e.g. {"temperature": 25.4, "humidity": 60})
+    # Chaque clé dont la valeur est un nombre devient une mesure.
+    # C'est ce qui permet d'accepter N'IMPORTE QUELLE métrique sans changer le code.
     for k, v in payload.items():
         if k in RESERVED_KEYS:
             continue
@@ -120,7 +156,7 @@ def normalize_payload(payload: dict[str, Any], device: Device, protocol: str) ->
                 "unit": unit,
                 "measured_at": ts,
             })
-        # ignore non-numeric unknown fields
+        # les champs non numériques inconnus sont ignorés (ex : "status": "ok")
 
     if not items:
         raise ValueError("aucune mesure valide trouvée dans le payload")
@@ -128,7 +164,14 @@ def normalize_payload(payload: dict[str, Any], device: Device, protocol: str) ->
 
 
 def ingest_measurements(db: Session, device: Device, payload: dict[str, Any], protocol: str) -> list[Measurement]:
+    """Point d'entrée unique appelé par les 3 protocoles.
+
+    Erreurs possibles (traduites en code de réponse par l'appelant) :
+      PermissionError -> l'appareil n'a pas le droit d'envoyer (mauvais protocole ou désactivé)
+      ValueError      -> les données sont invalides
+    """
     protocol = protocol.upper()
+    # Un appareil HTTP ne peut pas envoyer en MQTT, etc.
     if device.protocol.upper() != protocol:
         raise PermissionError(f"l'appareil {device.id} n'accepte pas le protocole {protocol}")
     if not device.is_active:
@@ -147,15 +190,17 @@ def ingest_measurements(db: Session, device: Device, payload: dict[str, Any], pr
             received_at=_utcnow(),
         )
         db.add(m)
-        db.flush()  # get id for alert linkage
+        # flush : envoie la mesure à la base pour obtenir son id (sans valider définitivement),
+        # car l'alerte éventuelle doit pointer vers cette mesure.
+        db.flush()
         created.append(m)
-        evaluate_measurement(db, m)  # may commit? no - evaluate commits; need to be careful
+        # Vérifie les règles d'alerte pour cette mesure (cette fonction ne fait pas de commit)
+        evaluate_measurement(db, m)
 
-    # evaluate_measurement commits internally; to avoid double-commit issues, we commit here if not committed.
-    # But evaluate_measurement as written commits. Let's adjust strategy: commit once at end.
+    # Un seul commit à la fin : soit tout est enregistré (mesures + alertes), soit rien.
     db.commit()
     for m in created:
-        db.refresh(m)
+        db.refresh(m)  # recharge les objets depuis la base (ids, dates...)
     return created
 
 
@@ -168,6 +213,10 @@ def list_measurements(
     limit: int = 100,
     offset: int = 0,
 ) -> list[Measurement]:
+    """Recherche de mesures avec filtres facultatifs (appareil, métrique, période).
+    Les plus récentes d'abord. limit/offset servent à la pagination (max 1000).
+    start/end peuvent avoir n'importe quel fuseau (ex : +01:00) : la colonne
+    convertit en UTC avant de comparer (voir DateTime dans db/models.py)."""
     stmt = select(Measurement).order_by(desc(Measurement.measured_at), desc(Measurement.id))
     if device_id is not None:
         stmt = stmt.where(Measurement.device_id == device_id)
@@ -182,5 +231,6 @@ def list_measurements(
 
 
 def latest_measurements(db: Session, limit: int = 20) -> list[Measurement]:
+    """Les dernières mesures reçues, tous appareils confondus (max 200)."""
     stmt = select(Measurement).order_by(desc(Measurement.measured_at), desc(Measurement.id)).limit(max(1, min(limit, 200)))
     return list(db.scalars(stmt).all())

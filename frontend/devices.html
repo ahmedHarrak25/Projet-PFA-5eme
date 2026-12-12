@@ -49,15 +49,23 @@
 <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
 <script src="/ui/js/api.js"></script>
 <script>
+// Page Appareils : liste des appareils + boutons Modifier / Activer-Désactiver / Supprimer.
+
+// Mémoire locale des appareils affichés (sert à retrouver le nom pour la confirmation)
+let devicesById = {};
+
+// Charge la liste depuis GET /api/v1/devices et construit le tableau
 async function loadDevices() {
   try {
     const devices = await apiFetch('/devices');
+    devicesById = Object.fromEntries(devices.map(d => [d.id, d]));
     const tbody = document.getElementById('devices-body');
     if (!devices.length) {
       tbody.innerHTML = '<tr><td colspan="7" class="text-center p-3 text-muted">Aucun appareil. Ajoutez-en un.</td></tr>';
       return;
     }
     tbody.innerHTML = devices.map(d => {
+      // Colonne "Config" : on affiche le paramètre propre au protocole de l'appareil
       const cfg = d.protocol === 'MQTT' ? `Topic: ${esc(d.mqtt_topic || '-')}`
         : d.protocol === 'HTTP' ? `Endpoint: ${esc(d.http_endpoint_hint || '-')}`
         : `Ressource: ${esc(d.coap_resource || '-')}`;
@@ -71,8 +79,8 @@ async function loadDevices() {
         <td>
           <div class="btn-group btn-group-sm">
             <a class="btn btn-outline-primary" href="/ui/device-form.html?id=${d.id}">Modifier</a>
-            <button class="btn btn-outline-warning" onclick="toggleDevice(${d.id}, ${!d.is_active})">${d.is_active ? 'Désactiver' : 'Activer'}</button>
-            <button class="btn btn-outline-danger" onclick="deleteDevice(${d.id}, '${esc(d.name).replace(/'/g, "\\'")}')">Supprimer</button>
+            <button class="btn btn-outline-warning" data-action="toggle" data-id="${d.id}">${d.is_active ? 'Désactiver' : 'Activer'}</button>
+            <button class="btn btn-outline-danger" data-action="delete" data-id="${d.id}">Supprimer</button>
           </div>
         </td>
       </tr>`;
@@ -82,6 +90,7 @@ async function loadDevices() {
   }
 }
 
+// Active/désactive un appareil : PUT avec seulement le champ is_active
 async function toggleDevice(id, isActive) {
   try {
     await apiFetch(`/devices/${id}`, { method: 'PUT', body: JSON.stringify({ is_active: isActive }) });
@@ -89,6 +98,7 @@ async function toggleDevice(id, isActive) {
   } catch (e) { showAlert('msg', e.message); }
 }
 
+// Supprime après confirmation (les mesures et alertes de l'appareil partent aussi)
 async function deleteDevice(id, name) {
   if (!confirm(`Supprimer l'appareil "${name}" (id=${id}) ? Les mesures/alertes associées seront supprimées.`)) return;
   try {
@@ -96,6 +106,19 @@ async function deleteDevice(id, name) {
     loadDevices();
   } catch (e) { showAlert('msg', e.message); }
 }
+
+// Un seul écouteur de clics pour tout le tableau ("délégation d'événements").
+// Les boutons portent seulement l'id de l'appareil (data-id) : le nom n'est
+// jamais inséré dans du code JavaScript, donc une apostrophe (ex : "Capteur d'eau")
+// ou un texte malveillant ne peut plus casser ou détourner le bouton.
+document.getElementById('devices-body').addEventListener('click', (e) => {
+  const btn = e.target.closest('button[data-action]');
+  if (!btn) return;
+  const d = devicesById[btn.dataset.id];
+  if (!d) return;
+  if (btn.dataset.action === 'toggle') toggleDevice(d.id, !d.is_active);
+  if (btn.dataset.action === 'delete') deleteDevice(d.id, d.name);
+});
 
 loadHealthBadge();
 loadDevices();

@@ -30,7 +30,10 @@
       <h1 class="h3 mb-1">Monitoring</h1>
       <div class="small-muted">Visualisation des mesures (MQTT / HTTP / CoAP) sur le même modèle</div>
     </div>
-    <button class="btn btn-outline-primary btn-sm" id="refresh-btn">Rafraîchir</button>
+    <div class="d-flex align-items-center gap-3">
+      <div class="form-check form-switch mb-0"><input class="form-check-input" type="checkbox" id="auto-refresh" checked><label class="form-check-label small" for="auto-refresh">Actualisation auto (5 s)</label></div>
+      <button class="btn btn-outline-primary btn-sm" id="refresh-btn">Rafraîchir</button>
+    </div>
   </div>
   <div id="msg"></div>
 
@@ -47,10 +50,31 @@
         </div>
         <div class="col-md-2">
           <label class="form-label">Limite</label>
-          <select id="limitFilter" class="form-select"><option>50</option><option selected>100</option><option>200</option></select>
+          <select id="limitFilter" class="form-select"><option>50</option><option selected>100</option><option>200</option><option>500</option><option>1000</option></select>
         </div>
         <div class="col-md-3">
+          <label class="form-label">Période rapide</label>
+          <select id="rangeFilter" class="form-select">
+            <option value="">Toute la période</option>
+            <option value="15">15 dernières minutes</option>
+            <option value="60">Dernière heure</option>
+            <option value="1440">Dernières 24 h</option>
+            <option value="10080">7 derniers jours</option>
+          </select>
+        </div>
+        <div class="col-md-4">
+          <label class="form-label">Du (heure locale)</label>
+          <input id="startFilter" type="datetime-local" class="form-control" />
+        </div>
+        <div class="col-md-4">
+          <label class="form-label">Au (heure locale)</label>
+          <input id="endFilter" type="datetime-local" class="form-control" />
+        </div>
+        <div class="col-md-2">
           <button class="btn btn-primary w-100" id="apply-btn">Appliquer</button>
+        </div>
+        <div class="col-md-2">
+          <button class="btn btn-outline-secondary w-100" id="reset-btn">Réinitialiser</button>
         </div>
       </div>
     </div>
@@ -85,9 +109,12 @@
 <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
 <script src="/ui/js/api.js"></script>
 <script>
-let chart;
-let devicesCache = [];
+// Page Monitoring : filtres (appareil, métrique, limite) + courbe + tableau.
+// Les mesures des 3 protocoles s'affichent ici de la même façon.
+let chart;              // graphique Chart.js
+let devicesCache = [];  // liste des appareils, pour afficher leur nom
 
+// Remplit la liste déroulante "Appareil"
 async function loadDevices() {
   devicesCache = await apiFetch('/devices');
   const sel = document.getElementById('deviceFilter');
@@ -103,6 +130,18 @@ function deviceLabel(id) {
   return d ? `#${id} ${d.name}` : `#${id}`;
 }
 
+// Calcule la période demandée.
+// "Période rapide" (ex : dernière heure) est prioritaire : elle est recalculée
+// à chaque chargement, donc elle "glisse" avec le temps. Sinon on lit Du / Au.
+function periodFilter() {
+  const minutes = Number(document.getElementById('rangeFilter').value);
+  if (minutes) return { start: new Date(Date.now() - minutes * 60000), end: null };
+  const s = document.getElementById('startFilter').value; // ex : "2026-12-09T15:30" (heure locale)
+  const e = document.getElementById('endFilter').value;
+  return { start: s ? new Date(s) : null, end: e ? new Date(e) : null };
+}
+
+// Récupère les mesures filtrées via GET /api/v1/measurements?device_id=..&metric=..&start=..&end=..&limit=..
 async function loadMeasurements() {
   try {
     const deviceId = document.getElementById('deviceFilter').value;
@@ -112,6 +151,15 @@ async function loadMeasurements() {
     if (deviceId) qs.set('device_id', deviceId);
     if (metric) qs.set('metric', metric);
     qs.set('limit', limit);
+    // Période : les champs sont en heure locale ; toISOString() les convertit
+    // en UTC (ex : "2026-12-09T14:30:00.000Z") pour l'API.
+    const { start, end } = periodFilter();
+    if (start && end && start > end) {
+      showAlert('msg', 'La date de début doit être avant la date de fin.');
+      return;
+    }
+    if (start) qs.set('start', start.toISOString());
+    if (end) qs.set('end', end.toISOString());
     const data = await apiFetch(`/measurements?${qs.toString()}`);
     const tbody = document.getElementById('tbody');
     if (!data.length) {
@@ -128,6 +176,7 @@ async function loadMeasurements() {
     }
 
     // chart: use selected metric if provided, else first metric in results
+    // (on inverse l'ordre pour que la courbe aille de la plus ancienne à la plus récente)
     let chartMetric = metric;
     if (!chartMetric && data.length) chartMetric = data[0].metric;
     const chartData = chartMetric ? data.filter(m => m.metric === chartMetric).slice().reverse() : [];
@@ -138,7 +187,8 @@ async function loadMeasurements() {
     chart = new Chart(document.getElementById('chart'), {
       type: 'line',
       data: { labels, datasets: [{ label: chartMetric || 'valeur', data: values, borderColor: '#0d6efd', backgroundColor: 'rgba(13,110,253,.1)', tension: 0.2 }] },
-      options: { responsive: true, scales: { y: { beginAtZero: false } } }
+      // animation: false -> pas de "clignotement" lors de l'actualisation automatique
+      options: { responsive: true, animation: false, scales: { y: { beginAtZero: false } } }
     });
   } catch (e) {
     showAlert('msg', e.message);
@@ -147,8 +197,24 @@ async function loadMeasurements() {
 
 document.getElementById('apply-btn').addEventListener('click', loadMeasurements);
 document.getElementById('refresh-btn').addEventListener('click', async () => { await loadDevices(); await loadMeasurements(); loadHealthBadge(); });
+// Réinitialiser : vide la période et la métrique
+document.getElementById('reset-btn').addEventListener('click', () => {
+  ['metricFilter', 'startFilter', 'endFilter'].forEach(id => document.getElementById(id).value = '');
+  document.getElementById('rangeFilter').value = '';
+  loadMeasurements();
+});
+// Choisir une période rapide vide les champs Du/Au (et inversement) pour éviter les confusions
+document.getElementById('rangeFilter').addEventListener('change', () => {
+  document.getElementById('startFilter').value = '';
+  document.getElementById('endFilter').value = '';
+});
+['startFilter', 'endFilter'].forEach(id => document.getElementById(id).addEventListener('change', () => {
+  document.getElementById('rangeFilter').value = '';
+}));
 
 (async () => { loadHealthBadge(); await loadDevices(); await loadMeasurements(); })();
+// Actualisation automatique toutes les 5 s (case à cocher en haut de page)
+setupAutoRefresh(() => { loadMeasurements(); loadHealthBadge(); });
 </script>
 </body>
 </html>

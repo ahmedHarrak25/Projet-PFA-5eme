@@ -1,10 +1,15 @@
+# =============================================================================
+# schemas/measurement.py — Format JSON des mesures
+# =============================================================================
+
 from datetime import datetime
 from typing import Any
 from pydantic import BaseModel, Field
 
 
 class MeasurementIngest(BaseModel):
-    """Flexible ingest payload.
+    """Description des formats d'envoi acceptés (documentation ; non utilisé
+    directement par les routes, la validation réelle est dans measurement_service).
     Accepts either:
       - {"temperature": 25.4, "humidity": 60, "timestamp": "..."}
       - {"measurements": [{"metric": "temperature", "value": 25.4, "unit": "C"}], "timestamp": "..."}
@@ -17,10 +22,11 @@ class MeasurementIngest(BaseModel):
     unit: str | None = None
     measurements: list[dict[str, Any]] | None = None
 
-    model_config = {"extra": "allow"}
+    model_config = {"extra": "allow"}  # autorise des champs supplémentaires
 
 
 class MeasurementOut(BaseModel):
+    """Mesure renvoyée par l'API (GET /api/v1/measurements)."""
     id: int
     device_id: int
     metric: str
@@ -35,6 +41,9 @@ class MeasurementOut(BaseModel):
 
 
 class NormalizedMeasurement(BaseModel):
+    """Le "modèle canonique" : la forme commune d'une mesure, quel que soit
+    le protocole d'arrivée (documentation du format ; le service utilise un dict
+    avec exactement ces clés)."""
     device_id: int
     protocol: str
     metric: str

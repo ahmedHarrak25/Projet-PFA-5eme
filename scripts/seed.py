@@ -1,5 +1,10 @@
 """Seed demo data (idempotent).
 Run: python -m scripts.seed
+
+Crée les 3 appareils de démonstration (MQTT, HTTP, CoAP) si la base est vide.
+"Idempotent" = on peut le lancer plusieurs fois sans créer de doublons :
+s'il y a déjà des appareils, le script ne fait rien.
+(Le backend fait la même chose automatiquement au démarrage, voir main.py.)
 """
 from backend.app.db.database import Base, engine, SessionLocal
 from backend.app.services import device_service
@@ -7,7 +12,7 @@ from backend.app.schemas.device import DeviceCreate
 
 
 def main():
-    Base.metadata.create_all(bind=engine)
+    Base.metadata.create_all(bind=engine)  # crée les tables si besoin
     db = SessionLocal()
     try:
         if device_service.list_devices(db):

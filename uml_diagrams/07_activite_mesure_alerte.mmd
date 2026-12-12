@@ -1,0 +1,32 @@
+---
+title: 7. Diagramme d'activité — traitement d'une mesure et des alertes
+---
+flowchart TD
+    START((●)) --> RECV["Message reçu<br/>(MQTT, HTTP ou CoAP)"]
+    RECV --> FIND{"Appareil trouvé ?<br/>(topic / id URL / ressource)"}
+    FIND -- non --> REJ1["Rejet : 404 / 4.04<br/>(MQTT : ignoré + log)"] --> END1((◉))
+    FIND -- oui --> OK{"Actif et bon<br/>protocole ?"}
+    OK -- non --> REJ2["Rejet : 400 / 4.00 ou 4.03<br/>(MQTT : ignoré + log)"] --> END1
+    OK -- oui --> PARSE["Adaptateur du protocole :<br/>octets → dictionnaire JSON"]
+    PARSE --> PV{"JSON valide ?"}
+    PV -- non --> REJ3["Rejet : 422 / 4.00<br/>(MQTT : ignoré + log)"] --> END1
+    PV -- oui --> NORM["normalize_payload() :<br/>format liste, mesure unique ou plat<br/>→ mesures canoniques"]
+    NORM --> NV{"Au moins une mesure<br/>valide (nombre fini) ?"}
+    NV -- non --> REJ3
+    NV -- oui --> LOOP["Pour chaque mesure"]
+    LOOP --> INS["Enregistrer la mesure<br/>(INSERT + flush)"]
+    INS --> RULES["Charger les règles ACTIVES<br/>de l'appareil pour cette métrique"]
+    RULES --> HASR{"Encore une règle<br/>à évaluer ?"}
+    HASR -- non --> NEXT{"Encore une<br/>mesure ?"}
+    HASR -- oui --> COND{"Condition vraie ?<br/>valeur gt/gte/lt/lte seuil"}
+    COND -- oui --> ACT1{"Alerte active<br/>déjà ouverte ?"}
+    ACT1 -- oui --> NOP1["Ne rien créer<br/>(anti-doublon)"] --> HASR
+    ACT1 -- non --> NEWA["Créer une alerte<br/>status = active"] --> HASR
+    COND -- non --> ACT2{"Alerte active<br/>ouverte ?"}
+    ACT2 -- oui --> RES["Passer l'alerte en resolved<br/>(résolution automatique)"] --> HASR
+    ACT2 -- non --> HASR
+    NEXT -- oui --> LOOP
+    NEXT -- non --> COMMIT["COMMIT unique<br/>(tout ou rien)"]
+    COMMIT --> RESP["Réponse : 200 / 2.01<br/>(MQTT : log)"]
+    RESP --> SHOW["Visible dans Dashboard,<br/>Monitoring et Alertes<br/>(actualisation auto 5 s)"]
+    SHOW --> END2((◉))

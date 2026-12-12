@@ -30,7 +30,10 @@
       <h1 class="h3 mb-1">Alertes & Règles</h1>
       <div class="small-muted">Configuration des seuils et suivi des alertes (commun aux 3 protocoles)</div>
     </div>
-    <button class="btn btn-outline-primary btn-sm" id="refresh-btn">Rafraîchir</button>
+    <div class="d-flex align-items-center gap-3">
+      <div class="form-check form-switch mb-0"><input class="form-check-input" type="checkbox" id="auto-refresh" checked><label class="form-check-label small" for="auto-refresh">Actualisation auto (5 s)</label></div>
+      <button class="btn btn-outline-primary btn-sm" id="refresh-btn">Rafraîchir</button>
+    </div>
   </div>
   <div id="msg"></div>
 
@@ -102,8 +105,8 @@
         <div class="card-body p-0">
           <div class="table-responsive">
             <table class="table table-sm mb-0">
-              <thead class="table-light"><tr><th>ID</th><th>Device</th><th>Métrique</th><th>Valeur</th><th>Seuil</th><th>Sévérité</th><th>Statut</th><th>Date</th><th></th></tr></thead>
-              <tbody id="alerts-body"><tr><td colspan="9" class="text-center p-3 text-muted">Chargement...</td></tr></tbody>
+              <thead class="table-light"><tr><th>ID</th><th>Device</th><th>Métrique</th><th>Valeur</th><th>Seuil</th><th>Sévérité</th><th>Statut</th><th>Date</th><th>Message</th><th></th></tr></thead>
+              <tbody id="alerts-body"><tr><td colspan="10" class="text-center p-3 text-muted">Chargement...</td></tr></tbody>
             </table>
           </div>
         </div>
@@ -114,7 +117,9 @@
 <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
 <script src="/ui/js/api.js"></script>
 <script>
+// Page Alertes : créer des règles de seuil, voir les règles, voir/résoudre les alertes.
 let devices = [];
+// Transforme un id en "#2 Capteur Humidité Serre" pour l'affichage
 function dName(id){ const d = devices.find(x=>x.id===id); return d ? `#${id} ${d.name}` : `#${id}`; }
 
 async function loadDevices() {
@@ -123,27 +128,117 @@ async function loadDevices() {
   sel.innerHTML = devices.map(d => `<option value="${d.id}">#${d.id} - ${esc(d.name)} (${esc(d.protocol)})</option>`).join('');
 }
 
-async function loadRules() {
-  const rules = await apiFetch('/alert-rules');
-  const tbody = document.getElementById('rules-body');
-  if (!rules.length) { tbody.innerHTML = '<tr><td colspan="7" class="text-center p-3 text-muted">Aucune règle</td></tr>'; return; }
-  tbody.innerHTML = rules.map(r => `<tr>
+// --- Règles -----------------------------------------------------------------
+let rulesCache = [];       // dernières règles chargées
+let editingRuleId = null;  // id de la règle en cours de modification (null = aucune)
+
+const OPS = { gt: '>', gte: '>=', lt: '<', lte: '<=' };
+const optionList = (values, selected, label = v => v) =>
+  values.map(v => `<option value="${v}" ${v === selected ? 'selected' : ''}>${esc(label(v))}</option>`).join('');
+
+// Ligne normale (lecture)
+function ruleRowView(r) {
+  return `<tr>
     <td>${r.id}</td>
     <td>${esc(dName(r.device_id))}</td>
     <td>${esc(r.metric)}</td>
-    <td><code>${esc(r.metric)} ${esc(r.operator)} ${esc(r.threshold)}</code></td>
+    <td><code>${esc(r.metric)} ${esc(OPS[r.operator] || r.operator)} ${esc(r.threshold)}</code></td>
     <td>${esc(r.severity)}</td>
-    <td>${r.is_active ? 'Oui' : 'Non'}</td>
-    <td><button class="btn btn-sm btn-outline-danger" onclick="deleteRule(${r.id})">Suppr.</button></td>
-  </tr>`).join('');
+    <td>${r.is_active ? '<span class="badge text-bg-success">Oui</span>' : '<span class="badge text-bg-secondary">Non</span>'}</td>
+    <td class="text-nowrap">
+      <div class="btn-group btn-group-sm">
+        <button class="btn btn-outline-primary" data-action="edit" data-id="${r.id}">Modifier</button>
+        <button class="btn btn-outline-warning" data-action="toggle" data-id="${r.id}">${r.is_active ? 'Désactiver' : 'Activer'}</button>
+        <button class="btn btn-outline-danger" data-action="delete" data-id="${r.id}">Suppr.</button>
+      </div>
+    </td>
+  </tr>`;
 }
 
+// Ligne en mode modification : champs éditables à la place du texte
+function ruleRowEdit(r) {
+  return `<tr class="table-warning">
+    <td>${r.id}</td>
+    <td>${esc(dName(r.device_id))}</td>
+    <td><input class="form-control form-control-sm" id="edit_metric" value="${esc(r.metric)}"></td>
+    <td><div class="input-group input-group-sm">
+      <select class="form-select form-select-sm" id="edit_operator" style="max-width:5.5rem">${optionList(Object.keys(OPS), r.operator, v => OPS[v])}</select>
+      <input class="form-control form-control-sm" id="edit_threshold" type="number" step="any" value="${esc(r.threshold)}">
+    </div></td>
+    <td><select class="form-select form-select-sm" id="edit_severity">${optionList(['info', 'warning', 'critical'], r.severity)}</select></td>
+    <td>${r.is_active ? 'Oui' : 'Non'}</td>
+    <td class="text-nowrap">
+      <div class="btn-group btn-group-sm">
+        <button class="btn btn-success" data-action="save" data-id="${r.id}">Enregistrer</button>
+        <button class="btn btn-outline-secondary" data-action="cancel" data-id="${r.id}">Annuler</button>
+      </div>
+    </td>
+  </tr>`;
+}
+
+function renderRules() {
+  const tbody = document.getElementById('rules-body');
+  if (!rulesCache.length) { tbody.innerHTML = '<tr><td colspan="7" class="text-center p-3 text-muted">Aucune règle</td></tr>'; return; }
+  tbody.innerHTML = rulesCache.map(r => r.id === editingRuleId ? ruleRowEdit(r) : ruleRowView(r)).join('');
+}
+
+async function loadRules() {
+  // Pendant une modification, on ne redessine pas le tableau
+  // (sinon l'actualisation automatique effacerait ce que l'utilisateur tape)
+  if (editingRuleId !== null) return;
+  rulesCache = await apiFetch('/alert-rules');
+  renderRules();
+}
+
+// Modifie une règle : PUT /api/v1/alert-rules/{id} avec seulement les champs changés
+async function updateRule(id, changes, successMsg) {
+  try {
+    await apiFetch(`/alert-rules/${id}`, { method: 'PUT', body: JSON.stringify(changes) });
+    editingRuleId = null;
+    showAlert('msg', successMsg, 'success');
+    await loadRules();
+    await loadAlerts(); // désactiver une règle résout son alerte en cours
+  } catch (e) { showAlert('msg', e.message); }
+}
+
+// Un seul écouteur pour tous les boutons du tableau des règles
+document.getElementById('rules-body').addEventListener('click', (e) => {
+  const btn = e.target.closest('button[data-action]');
+  if (!btn) return;
+  const id = Number(btn.dataset.id);
+  const r = rulesCache.find(x => x.id === id);
+  if (!r) return;
+  switch (btn.dataset.action) {
+    case 'edit':
+      editingRuleId = id; renderRules(); break;
+    case 'cancel':
+      editingRuleId = null; renderRules(); break;
+    case 'toggle':
+      updateRule(id, { is_active: !r.is_active }, r.is_active ? `Règle #${id} désactivée.` : `Règle #${id} activée.`); break;
+    case 'delete':
+      deleteRule(id); break;
+    case 'save': {
+      const metric = document.getElementById('edit_metric').value.trim();
+      const thresholdText = document.getElementById('edit_threshold').value;
+      if (!metric || thresholdText === '') { showAlert('msg', 'Métrique et seuil sont requis.'); return; }
+      updateRule(id, {
+        metric,
+        operator: document.getElementById('edit_operator').value,
+        threshold: Number(thresholdText),
+        severity: document.getElementById('edit_severity').value,
+      }, `Règle #${id} modifiée.`);
+      break;
+    }
+  }
+});
+
+// Liste des alertes, filtrée par statut (actives / résolues / toutes)
 async function loadAlerts() {
   const status = document.getElementById('alertStatusFilter').value;
   const qs = status ? `?status=${encodeURIComponent(status)}` : '';
   const alerts = await apiFetch(`/alerts${qs}`);
   const tbody = document.getElementById('alerts-body');
-  if (!alerts.length) { tbody.innerHTML = '<tr><td colspan="9" class="text-center p-3 text-muted">Aucune alerte</td></tr>'; return; }
+  if (!alerts.length) { tbody.innerHTML = '<tr><td colspan="10" class="text-center p-3 text-muted">Aucune alerte</td></tr>'; return; }
   tbody.innerHTML = alerts.map(a => `<tr>
     <td>${a.id}</td>
     <td>${esc(dName(a.device_id))}</td>
@@ -152,21 +247,34 @@ async function loadAlerts() {
     <td>${esc(a.threshold)}</td>
     <td>${esc(a.severity)}</td>
     <td>${a.status === 'active' ? '<span class="badge text-bg-danger">active</span>' : '<span class="badge text-bg-success">resolved</span>'}</td>
-    <td>${fmtDate(a.created_at)}</td>
-    <td>${a.status === 'active' ? `<button class="btn btn-sm btn-outline-success" onclick="resolveAlert(${a.id})">Résoudre</button>` : ''}</td>
+    <td>${fmtDate(a.created_at)}${a.resolved_at ? `<div class="small-muted">résolue : ${fmtDate(a.resolved_at)}</div>` : ''}</td>
+    <td class="small">${esc(a.message)}</td>
+    <td>${a.status === 'active' ? `<button class="btn btn-sm btn-outline-success" data-action="resolve" data-id="${a.id}">Résoudre</button>` : ''}</td>
   </tr>`).join('');
 }
 
+// Bouton "Résoudre" (délégation d'événements, comme pour les règles)
+document.getElementById('alerts-body').addEventListener('click', (e) => {
+  const btn = e.target.closest('button[data-action="resolve"]');
+  if (btn) resolveAlert(Number(btn.dataset.id));
+});
+
 async function deleteRule(id) {
   if (!confirm(`Supprimer la règle #${id} ?`)) return;
-  await apiFetch(`/alert-rules/${id}`, { method: 'DELETE' });
-  loadRules();
+  try {
+    await apiFetch(`/alert-rules/${id}`, { method: 'DELETE' });
+    await loadRules();
+  } catch (e) { showAlert('msg', e.message); }
 }
 async function resolveAlert(id) {
-  await apiFetch(`/alerts/${id}/resolve`, { method: 'PATCH' });
-  loadAlerts();
+  try {
+    await apiFetch(`/alerts/${id}/resolve`, { method: 'PATCH' });
+    await loadAlerts();
+  } catch (e) { showAlert('msg', e.message); }
 }
 
+// Création d'une règle : POST /api/v1/alert-rules
+// ex : {device_id: 1, metric: "temperature", operator: "gt", threshold: 30}
 document.getElementById('rule-form').addEventListener('submit', async (e) => {
   e.preventDefault();
   try {
@@ -187,6 +295,8 @@ document.getElementById('alertStatusFilter').addEventListener('change', loadAler
 document.getElementById('refresh-btn').addEventListener('click', async () => { await loadDevices(); await loadRules(); await loadAlerts(); loadHealthBadge(); });
 
 (async () => { loadHealthBadge(); await loadDevices(); await loadRules(); await loadAlerts(); })();
+// Actualisation automatique toutes les 5 s (règles et alertes ; le formulaire n'est pas touché)
+setupAutoRefresh(() => { loadRules().catch(() => {}); loadAlerts().catch(() => {}); loadHealthBadge(); });
 </script>
 </body>
 </html>
