@@ -1,0 +1,163 @@
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>IoT Platform - Appareil</title>
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
+  <link href="/ui/css/styles.css" rel="stylesheet">
+</head>
+<body>
+<nav class="navbar navbar-expand-lg navbar-dark bg-dark">
+  <div class="container-fluid">
+    <a class="navbar-brand" href="/ui/index.html">Plateforme IoT</a>
+    <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#nav"><span class="navbar-toggler-icon"></span></button>
+    <div class="collapse navbar-collapse" id="nav">
+      <ul class="navbar-nav me-auto mb-2 mb-lg-0">
+        <li class="nav-item"><a class="nav-link" href="/ui/index.html">Dashboard</a></li>
+        <li class="nav-item"><a class="nav-link" href="/ui/devices.html">Appareils</a></li>
+        <li class="nav-item"><a class="nav-link active" href="/ui/device-form.html">Ajouter un appareil</a></li>
+        <li class="nav-item"><a class="nav-link" href="/ui/monitoring.html">Monitoring</a></li>
+        <li class="nav-item"><a class="nav-link" href="/ui/alerts.html">Alertes</a></li>
+      </ul>
+      <span id="health-badge" class="badge text-bg-secondary">Vérification...</span>
+    </div>
+  </div>
+</nav>
+<main class="container py-4">
+  <div class="row justify-content-center">
+    <div class="col-lg-8">
+      <div class="d-flex justify-content-between align-items-center mb-3">
+        <div>
+          <h1 class="h3 mb-1" id="form-title">Ajouter un appareil</h1>
+          <div class="small-muted">Configuration dynamique selon le protocole (MQTT / HTTP / CoAP)</div>
+        </div>
+        <a href="/ui/devices.html" class="btn btn-outline-secondary">Retour</a>
+      </div>
+      <div id="msg"></div>
+      <div class="card">
+        <div class="card-body">
+          <form id="device-form" class="row g-3">
+            <div class="col-md-6">
+              <label class="form-label">Nom *</label>
+              <input class="form-control" id="name" required />
+            </div>
+            <div class="col-md-6">
+              <label class="form-label">Type d'appareil *</label>
+              <input class="form-control" id="device_type" placeholder="ex: temperature_sensor" required />
+            </div>
+            <div class="col-md-6">
+              <label class="form-label">Protocole *</label>
+              <select class="form-select" id="protocol">
+                <option value="MQTT">MQTT</option>
+                <option value="HTTP">HTTP</option>
+                <option value="COAP">CoAP</option>
+              </select>
+            </div>
+            <div class="col-md-6">
+              <label class="form-label">Statut</label>
+              <select class="form-select" id="is_active">
+                <option value="true">Actif</option>
+                <option value="false">Inactif</option>
+              </select>
+            </div>
+            <div class="col-12">
+              <label class="form-label">Description</label>
+              <textarea class="form-control" id="description" rows="2"></textarea>
+            </div>
+
+            <div class="col-12 proto-fields" id="mqtt-fields">
+              <label class="form-label">Topic MQTT *</label>
+              <input class="form-control" id="mqtt_topic" placeholder="ex: iot/devices/1/telemetry" />
+              <div class="form-text">Topic sur lequel le backend s'abonne pour recevoir les mesures.</div>
+            </div>
+
+            <div class="col-12 proto-fields d-none" id="http-fields">
+              <label class="form-label">Endpoint HTTP d'ingestion (info)</label>
+              <input class="form-control" id="http_endpoint_hint" placeholder="ex: /api/v1/ingest/http/2" />
+              <div class="form-text">L'appareil enverra un POST JSON vers cet endpoint. Laisser vide pour générer automatiquement.</div>
+            </div>
+
+            <div class="col-12 proto-fields d-none" id="coap-fields">
+              <label class="form-label">Ressource CoAP *</label>
+              <input class="form-control" id="coap_resource" placeholder="ex: /iot/devices/3/telemetry" />
+              <div class="form-text">Ressource CoAP (POST/PUT). Exemple complet: <code id="coap-example">coap://127.0.0.1:5683/iot/devices/{id}/telemetry</code></div>
+            </div>
+
+            <div class="col-12">
+              <button class="btn btn-primary" type="submit" id="submit-btn">Enregistrer</button>
+              <a class="btn btn-light" href="/ui/devices.html">Annuler</a>
+            </div>
+          </form>
+        </div>
+      </div>
+    </div>
+  </div>
+</main>
+<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+<script src="/ui/js/api.js"></script>
+<script>
+const params = new URLSearchParams(window.location.search);
+const deviceId = params.get('id');
+
+function updateProtocolFields() {
+  const proto = document.getElementById('protocol').value;
+  document.querySelectorAll('.proto-fields').forEach(el => el.classList.add('d-none'));
+  if (proto === 'MQTT') document.getElementById('mqtt-fields').classList.remove('d-none');
+  if (proto === 'HTTP') document.getElementById('http-fields').classList.remove('d-none');
+  if (proto === 'COAP') document.getElementById('coap-fields').classList.remove('d-none');
+}
+document.getElementById('protocol').addEventListener('change', updateProtocolFields);
+
+async function loadDevice() {
+  if (!deviceId) { updateProtocolFields(); return; }
+  document.getElementById('form-title').textContent = `Modifier l'appareil #${deviceId}`;
+  const d = await apiFetch(`/devices/${deviceId}`);
+  document.getElementById('name').value = d.name || '';
+  document.getElementById('device_type').value = d.device_type || '';
+  document.getElementById('protocol').value = d.protocol || 'MQTT';
+  document.getElementById('is_active').value = String(!!d.is_active);
+  document.getElementById('description').value = d.description || '';
+  document.getElementById('mqtt_topic').value = d.mqtt_topic || '';
+  document.getElementById('http_endpoint_hint').value = d.http_endpoint_hint || '';
+  document.getElementById('coap_resource').value = d.coap_resource || '';
+  updateProtocolFields();
+}
+
+document.getElementById('device-form').addEventListener('submit', async (e) => {
+  e.preventDefault();
+  const proto = document.getElementById('protocol').value;
+  const body = {
+    name: document.getElementById('name').value.trim(),
+    device_type: document.getElementById('device_type').value.trim(),
+    protocol: proto,
+    is_active: document.getElementById('is_active').value === 'true',
+    description: document.getElementById('description').value.trim() || null,
+    mqtt_topic: document.getElementById('mqtt_topic').value.trim() || null,
+    http_endpoint_hint: document.getElementById('http_endpoint_hint').value.trim() || null,
+    coap_resource: document.getElementById('coap_resource').value.trim() || null,
+  };
+  // client-side minimal validation
+  if (!body.name || !body.device_type) return showAlert('msg', 'Nom et type sont requis.');
+  if (proto === 'MQTT' && !body.mqtt_topic) return showAlert('msg', 'Le topic MQTT est requis.');
+  if (proto === 'COAP' && !body.coap_resource) return showAlert('msg', 'La ressource CoAP est requise.');
+
+  try {
+    if (deviceId) {
+      await apiFetch(`/devices/${deviceId}`, { method: 'PUT', body: JSON.stringify(body) });
+      showAlert('msg', 'Appareil mis à jour.', 'success');
+    } else {
+      const created = await apiFetch('/devices', { method: 'POST', body: JSON.stringify(body) });
+      showAlert('msg', `Appareil créé (id=${created.id}).`, 'success');
+      setTimeout(() => window.location.href = '/ui/devices.html', 700);
+    }
+  } catch (err) {
+    showAlert('msg', err.message);
+  }
+});
+
+loadHealthBadge();
+loadDevice().catch(e => showAlert('msg', e.message));
+</script>
+</body>
+</html>
