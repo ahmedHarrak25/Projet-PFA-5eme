@@ -1,0 +1,710 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Explication du code — Plateforme IoT multiprotocole</title>
+<style>
+  :root { --b:#0d6efd; --g:#198754; --o:#fd7e14; --r:#dc3545; --v:#6f42c1; --t:#1f2937; --m:#6b7280; --bg:#f4f6fa; --line:#e5e7eb; }
+  * { box-sizing:border-box; }
+  body { margin:0; font-family:system-ui,"Segoe UI",Arial,sans-serif; color:var(--t); background:var(--bg); line-height:1.6; }
+  header { background:linear-gradient(120deg,#198754,#0d6efd); color:#fff; padding:26px 32px; }
+  header h1 { margin:0 0 6px; font-size:1.65rem; } header p { margin:0; opacity:.92; }
+  .layout { display:flex; max-width:1450px; margin:auto; }
+  nav { width:300px; flex-shrink:0; position:sticky; top:0; height:100vh; overflow-y:auto; padding:16px 12px; background:#fff; border-right:1px solid var(--line); font-size:.86rem; }
+  nav h3 { font-size:.72rem; text-transform:uppercase; letter-spacing:.06em; color:var(--m); margin:14px 6px 4px; }
+  nav a { display:block; padding:3px 8px; border-radius:6px; color:var(--t); text-decoration:none; }
+  nav a:hover, nav a.active { background:#eef4ff; color:var(--b); }
+  nav a.sub { padding-left:20px; font-family:Consolas,monospace; font-size:.8rem; }
+  #q { width:100%; padding:7px 10px; border:1px solid var(--line); border-radius:8px; }
+  main { flex:1; min-width:0; padding:22px 32px 90px; }
+  h2.part { margin:30px 0 14px; padding:12px 18px; border-radius:10px; color:#fff; font-size:1.3rem; }
+  .p1 { background:#0d6efd; } .p2 { background:#6f42c1; } .p3 { background:#198754; } .p4 { background:#6c757d; }
+  section.card { background:#fff; border:1px solid var(--line); border-radius:12px; padding:18px 24px; margin-bottom:18px; scroll-margin-top:10px; }
+  section.card h3 { margin:0 0 4px; font-size:1.15rem; }
+  .path { font-family:Consolas,monospace; color:var(--b); font-size:.92rem; }
+  .file { border:1px solid var(--line); border-radius:10px; padding:12px 16px; margin:12px 0; background:#fcfdff; scroll-margin-top:10px; }
+  .file h4 { margin:0; font-family:Consolas,monospace; font-size:.98rem; }
+  .file h4 a { color:var(--b); text-decoration:none; } .file h4 a:hover { text-decoration:underline; }
+  .badges { margin:4px 0 8px; }
+  .bd { display:inline-block; font-size:.72rem; font-weight:700; padding:1px 8px; border-radius:10px; color:#fff; margin-right:4px; }
+  .core { background:var(--r); } .imp { background:var(--o); } .std { background:#6c757d; } .doc { background:var(--g); } .fe { background:var(--b); } .proto { background:var(--v); }
+  dl { margin:6px 0; display:grid; grid-template-columns:150px 1fr; gap:4px 12px; }
+  dt { font-weight:600; color:#374151; } dd { margin:0; }
+  table { border-collapse:collapse; width:100%; margin:8px 0; font-size:.9rem; }
+  th, td { border:1px solid var(--line); padding:5px 9px; text-align:left; vertical-align:top; }
+  th { background:#f8fafc; }
+  code { background:#f1f3f5; padding:1px 5px; border-radius:4px; font-size:.87em; }
+  pre.tree { background:#111827; color:#e5e7eb; padding:14px 16px; border-radius:10px; overflow-x:auto; font-size:.84rem; line-height:1.5; }
+  pre.tree .c { color:#9ca3af; } pre.tree .d { color:#93c5fd; font-weight:600; }
+  .cmd { position:relative; background:#111827; color:#e5e7eb; border-radius:8px; padding:12px 14px; margin:8px 0; font-family:Consolas,monospace; font-size:.86rem; white-space:pre-wrap; word-break:break-all; }
+  .cmd .lbl { display:block; color:#9ca3af; font-size:.75rem; margin-bottom:4px; font-family:system-ui; }
+  .cmd button { position:absolute; top:8px; right:8px; background:#374151; color:#fff; border:0; border-radius:5px; padding:3px 9px; cursor:pointer; font-size:.75rem; }
+  .cmd button:hover { background:var(--b); }
+  .tip { background:#fff8e6; border-left:4px solid var(--o); padding:8px 12px; border-radius:6px; margin:10px 0; }
+  .ok { background:#e9f7ef; border-left:4px solid var(--g); padding:8px 12px; border-radius:6px; margin:10px 0; }
+  .info { background:#eef4ff; border-left:4px solid var(--b); padding:8px 12px; border-radius:6px; margin:10px 0; }
+  .warn { background:#fdecee; border-left:4px solid var(--r); padding:8px 12px; border-radius:6px; margin:10px 0; }
+  .flow { display:flex; flex-wrap:wrap; gap:6px; align-items:center; margin:10px 0; }
+  .flow span.box { background:#eef4ff; border:1px solid #c7d7fe; border-radius:8px; padding:5px 10px; font-size:.84rem; }
+  .step { display:flex; gap:14px; margin:16px 0; }
+  .step .n { flex-shrink:0; width:34px; height:34px; border-radius:50%; background:var(--g); color:#fff; font-weight:700; display:flex; align-items:center; justify-content:center; }
+  .step .body { flex:1; min-width:0; }
+  .step h4 { margin:4px 0 6px; font-size:1.02rem; }
+  .terms { display:grid; grid-template-columns:repeat(auto-fit,minmax(230px,1fr)); gap:10px; margin:10px 0; }
+  .terms div { border:1px solid var(--line); border-radius:10px; padding:10px 12px; background:#fff; font-size:.88rem; }
+  .terms b { display:block; margin-bottom:4px; }
+  .legend span { margin-right:10px; font-size:.85rem; }
+  .hide { display:none !important; }
+  @media (max-width:900px) { nav { display:none; } main { padding:14px; } dl { grid-template-columns:1fr; } }
+  @media print { nav, .cmd button, #q { display:none; } section.card, .file { break-inside:avoid; } }
+</style>
+</head>
+<body>
+<header>
+  <h1>Explication du code — Plateforme IoT générique, multiprotocole et configurable</h1>
+  <p>Le rôle et l'utilité de chaque dossier et de chaque fichier, puis le lancement complet du projet, de l'ouverture de VS Code jusqu'à l'exécution (backend, frontend, broker, simulateurs).</p>
+</header>
+
+<div class="layout">
+<nav>
+  <input id="q" type="search" placeholder="Chercher un fichier, un mot…">
+  <h3>1. Vue d'ensemble</h3>
+  <a href="#overview">Le projet en une page</a>
+  <a href="#tree">Arborescence complète</a>
+  <a href="#flow">Comment les fichiers travaillent ensemble</a>
+  <h3>2. Fichiers et dossiers</h3>
+  <a href="#root">Racine du projet</a>
+  <a href="#backend">backend/app/</a>
+  <a class="sub" href="#f-main">main.py</a>
+  <a href="#core">core/ (configuration)</a>
+  <a href="#db">db/ (base de données)</a>
+  <a href="#schemas">schemas/ (validation)</a>
+  <a href="#adapters">adapters/ (protocoles)</a>
+  <a href="#services">services/ (logique métier)</a>
+  <a class="sub" href="#f-measurement">measurement_service.py</a>
+  <a class="sub" href="#f-alert">alert_service.py</a>
+  <a class="sub" href="#f-device">device_service.py</a>
+  <a class="sub" href="#f-mqtt">mqtt_manager.py</a>
+  <a class="sub" href="#f-coap">coap_server.py</a>
+  <a href="#routes">api/routes/ (API REST)</a>
+  <a href="#init">__init__.py et repositories/</a>
+  <a href="#frontend">frontend/ (interface web)</a>
+  <a href="#simulators">simulators/ (faux capteurs)</a>
+  <a href="#scripts">scripts/</a>
+  <a href="#docs">docs/ et documentation</a>
+  <a href="#uml">uml_diagrams/</a>
+  <a href="#mosq">mosquitto-docker/</a>
+  <a href="#generated">Dossiers créés à l'exécution</a>
+  <h3>3. Lancement pas à pas</h3>
+  <a href="#run-vscode">Ouvrir le projet dans VS Code</a>
+  <a href="#run-install">Installation (une seule fois)</a>
+  <a href="#run-broker">Démarrer le broker MQTT</a>
+  <a href="#run-backend">Lancer le backend</a>
+  <a href="#run-frontend">Utiliser le frontend</a>
+  <a href="#run-sims">Lancer les simulateurs</a>
+  <a href="#run-check">Vérifier et tester</a>
+  <a href="#run-debug">Déboguer dans VS Code (F5)</a>
+  <a href="#run-stop">Arrêter, relancer, réinitialiser</a>
+  <h3>4. Aide-mémoire</h3>
+  <a href="#cheat">Toutes les commandes</a>
+  <a href="#api">Toutes les routes de l'API</a>
+  <a href="#trouble">Problèmes fréquents</a>
+</nav>
+
+<main>
+
+<!-- ======================================================================= -->
+<h2 class="part p1">1. Vue d'ensemble</h2>
+
+<section class="card" id="overview">
+  <h3>Le projet en une page</h3>
+  <p>C'est une <b>application web en Python</b> (backend <b>FastAPI</b>) qui reçoit des mesures de capteurs par <b>3 protocoles</b> (MQTT, HTTP, CoAP), les met dans <b>un format unique</b>, les <b>enregistre</b> dans une base <b>SQLite</b>, vérifie des <b>règles d'alerte</b>, et les affiche dans une <b>interface web</b> (HTML + JavaScript) servie par le même backend.</p>
+  <table>
+    <tr><th>Partie</th><th>Technologie</th><th>Où dans le projet</th><th>Comment ça se lance</th></tr>
+    <tr><td>Backend (serveur)</td><td>Python 3.11, FastAPI, Uvicorn, SQLAlchemy</td><td><code>backend/app/</code></td><td><code>uvicorn backend.app.main:app --reload</code></td></tr>
+    <tr><td>Frontend (pages web)</td><td>HTML, JavaScript, Bootstrap, Chart.js</td><td><code>frontend/</code></td><td><b>Rien à lancer</b> : servi par le backend sur <code>/ui</code></td></tr>
+    <tr><td>Base de données</td><td>SQLite (un simple fichier)</td><td><code>data/iot_platform.db</code></td><td>Créée automatiquement au 1er lancement</td></tr>
+    <tr><td>Broker MQTT</td><td>Mosquitto (dans Docker)</td><td><code>mosquitto-docker/</code></td><td><code>docker start pfa-mosquitto</code></td></tr>
+    <tr><td>Serveur CoAP</td><td>aiocoap</td><td><code>backend/app/services/coap_server.py</code></td><td>Démarré automatiquement avec le backend</td></tr>
+    <tr><td>Faux capteurs</td><td>Python</td><td><code>simulators/</code></td><td><code>python simulators/…_device.py</code></td></tr>
+  </table>
+  <div class="legend">Légende des étiquettes :
+    <span><span class="bd core">CŒUR</span> fichier central</span>
+    <span><span class="bd proto">PROTOCOLE</span> spécifique MQTT/HTTP/CoAP</span>
+    <span><span class="bd imp">IMPORTANT</span></span>
+    <span><span class="bd fe">FRONT</span></span>
+    <span><span class="bd std">SUPPORT</span> technique</span>
+    <span><span class="bd doc">DOC</span></span>
+  </div>
+</section>
+
+<section class="card" id="tree">
+  <h3>Arborescence complète</h3>
+<pre class="tree"><span class="d">Projet-PFA-5eme/</span>
+├── <span class="d">backend/</span>                      <span class="c"># tout le code serveur (Python)</span>
+│   └── <span class="d">app/</span>
+│       ├── main.py               <span class="c"># point d'entrée : crée l'application, démarre MQTT + CoAP</span>
+│       ├── <span class="d">core/</span>                 <span class="c"># réglages et logs</span>
+│       │   ├── config.py
+│       │   └── logging_config.py
+│       ├── <span class="d">db/</span>                   <span class="c"># base de données</span>
+│       │   ├── database.py       <span class="c"># connexion SQLite</span>
+│       │   └── models.py         <span class="c"># les 4 tables</span>
+│       ├── <span class="d">schemas/</span>              <span class="c"># format des données de l'API (validation)</span>
+│       │   ├── device.py · measurement.py · alert.py
+│       ├── <span class="d">adapters/</span>             <span class="c"># 1 adaptateur par protocole : message brut -> dictionnaire</span>
+│       │   ├── base.py · http_adapter.py · mqtt_adapter.py · coap_adapter.py
+│       ├── <span class="d">services/</span>             <span class="c"># logique métier + client MQTT + serveur CoAP</span>
+│       │   ├── measurement_service.py   <span class="c"># CŒUR : normalisation + enregistrement</span>
+│       │   ├── alert_service.py         <span class="c"># règles d'alerte</span>
+│       │   ├── device_service.py        <span class="c"># gestion des appareils</span>
+│       │   ├── mqtt_manager.py          <span class="c"># client MQTT</span>
+│       │   └── coap_server.py           <span class="c"># serveur CoAP</span>
+│       ├── <span class="d">api/routes/</span>           <span class="c"># routes HTTP de l'API REST</span>
+│       │   ├── devices.py · ingestion.py · measurements.py · alerts.py · dashboard.py
+│       └── <span class="d">repositories/</span>         <span class="c"># vide (réservé, non utilisé)</span>
+├── <span class="d">frontend/</span>                     <span class="c"># interface web</span>
+│   ├── index.html · devices.html · device-form.html · monitoring.html · alerts.html
+│   ├── <span class="d">js/</span>api.js                 <span class="c"># fonctions JavaScript communes</span>
+│   └── <span class="d">css/</span>styles.css
+├── <span class="d">simulators/</span>                   <span class="c"># faux capteurs</span>
+│   ├── http_device.py · mqtt_device.py · coap_device.py
+├── <span class="d">scripts/</span>seed.py               <span class="c"># crée les 3 appareils de démo</span>
+├── <span class="d">docs/</span>                         <span class="c"># documentation du projet</span>
+├── <span class="d">uml_diagrams/</span>                 <span class="c"># 7 diagrammes UML</span>
+├── <span class="d">mosquitto-docker/</span>             <span class="c"># config du broker MQTT</span>
+├── requirements.txt              <span class="c"># bibliothèques Python à installer</span>
+├── .env.example                  <span class="c"># modèle de configuration</span>
+├── .gitignore                    <span class="c"># fichiers que git doit ignorer</span>
+├── README.md · CLAUDE.md · agent.md · guide_agent_IA_PFA_plateforme_IoT.md
+├── GUIDE_PROJET.html             <span class="c"># parcours de compréhension</span>
+└── EXPLICATION_CODE.html         <span class="c"># ce fichier</span>
+
+<span class="c"># Créés à l'exécution (ignorés par git) :</span>
+<span class="d">.venv/</span>   <span class="c"># environnement Python</span>     <span class="d">data/</span>   <span class="c"># base SQLite</span>     .env   <span class="c"># votre configuration</span>     __pycache__/</pre>
+</section>
+
+<section class="card" id="flow">
+  <h3>Comment les fichiers travaillent ensemble</h3>
+  <p><b>Quand une mesure arrive</b> (exemple HTTP) :</p>
+  <div class="flow">
+    <span class="box">simulators/http_device.py</span>→
+    <span class="box">api/routes/ingestion.py</span>→
+    <span class="box">adapters/http_adapter.py</span>→
+    <span class="box"><b>services/measurement_service.py</b></span>→
+    <span class="box">services/alert_service.py</span>→
+    <span class="box">db/models.py → SQLite</span>
+  </div>
+  <p>Pour MQTT, l'entrée est <code>services/mqtt_manager.py</code> + <code>adapters/mqtt_adapter.py</code>. Pour CoAP : <code>services/coap_server.py</code> + <code>adapters/coap_adapter.py</code>. <b>La suite est identique.</b></p>
+  <p><b>Quand on ouvre une page web</b> :</p>
+  <div class="flow">
+    <span class="box">navigateur</span>→
+    <span class="box">frontend/monitoring.html</span>→
+    <span class="box">frontend/js/api.js (fetch)</span>→
+    <span class="box">api/routes/measurements.py</span>→
+    <span class="box">services/measurement_service.py</span>→
+    <span class="box">SQLite</span>
+  </div>
+  <p><b>Les « couches »</b> (chaque couche n'appelle que celle du dessous) :</p>
+  <table>
+    <tr><th>Couche</th><th>Dossier</th><th>Responsabilité</th><th>Ne doit PAS</th></tr>
+    <tr><td>Entrée</td><td><code>api/routes/</code>, <code>mqtt_manager</code>, <code>coap_server</code></td><td>Recevoir, trouver l'appareil, répondre</td><td>Contenir la logique de normalisation</td></tr>
+    <tr><td>Adaptation</td><td><code>adapters/</code></td><td>Transformer le message brut en dictionnaire</td><td>Enregistrer ou connaître les alertes</td></tr>
+    <tr><td>Métier</td><td><code>services/*_service.py</code></td><td>Valider, normaliser, enregistrer, alerter</td><td>Connaître MQTT/HTTP/CoAP</td></tr>
+    <tr><td>Données</td><td><code>db/</code></td><td>Tables et connexion</td><td>—</td></tr>
+  </table>
+</section>
+
+<!-- ======================================================================= -->
+<h2 class="part p2">2. Chaque dossier et chaque fichier</h2>
+
+<section class="card" id="root">
+  <h3>Racine du projet</h3>
+  <div class="file"><h4><a href="requirements.txt">requirements.txt</a></h4><div class="badges"><span class="bd imp">IMPORTANT</span></div>
+    <dl><dt>Rôle</dt><dd>Liste des bibliothèques Python avec leur version exacte.</dd>
+    <dt>Utilité</dt><dd><code>pip install -r requirements.txt</code> installe tout d'un coup : fastapi, uvicorn (serveur), sqlalchemy (base), pydantic + pydantic-settings (validation, config), python-dotenv, paho-mqtt (MQTT), aiocoap (CoAP), ruff (vérification de style, facultatif).</dd></dl></div>
+  <div class="file"><h4><a href=".env.example">.env.example</a> → <code>.env</code></h4><div class="badges"><span class="bd imp">IMPORTANT</span></div>
+    <dl><dt>Rôle</dt><dd>Modèle de configuration. On le copie en <code>.env</code> (qui, lui, n'est pas mis dans git).</dd>
+    <dt>Contenu</dt><dd><code>DATABASE_URL</code> (fichier SQLite), <code>API_PREFIX</code> (<code>/api/v1</code>), <code>CORS_ORIGINS</code>, <code>MQTT_ENABLED/HOST/PORT/TOPIC_PREFIX/CLIENT_ID</code>, <code>COAP_ENABLED/HOST/PORT</code>.</dd>
+    <dt>Utilité</dt><dd>Changer un réglage (ex. désactiver MQTT : <code>MQTT_ENABLED=false</code>) sans toucher au code.</dd></dl></div>
+  <div class="file"><h4><a href=".gitignore">.gitignore</a></h4><div class="badges"><span class="bd std">SUPPORT</span></div>
+    <dl><dt>Rôle</dt><dd>Dit à git d'ignorer <code>.venv/</code>, <code>.env</code>, <code>data/</code>, <code>*.db</code>, <code>__pycache__/</code>, <code>.vscode/</code>, les logs.</dd>
+    <dt>Utilité</dt><dd>Ne pas publier la base, les secrets ou des milliers de fichiers de bibliothèques.</dd></dl></div>
+  <div class="file"><h4><a href="README.md">README.md</a></h4><div class="badges"><span class="bd doc">DOC</span></div>
+    <dl><dt>Rôle</dt><dd>Présentation courte et instructions de lancement (première chose que lit un visiteur du dépôt).</dd></dl></div>
+  <div class="file"><h4><a href="CLAUDE.md">CLAUDE.md</a> · <a href="agent.md">agent.md</a> · <a href="guide_agent_IA_PFA_plateforme_IoT.md">guide_agent_IA_PFA_plateforme_IoT.md</a></h4><div class="badges"><span class="bd doc">DOC</span></div>
+    <dl><dt>Rôle</dt><dd><b>guide_agent_IA…</b> : votre cahier des charges détaillé. <b>agent.md</b> : journal de bord (ce qui a été fait, erreurs, étapes suivantes). <b>CLAUDE.md</b> : description technique complète du projet (architecture, API, limites).</dd>
+    <dt>Utilité</dt><dd>Référence pour comprendre les décisions et rédiger le rapport.</dd></dl></div>
+  <div class="file"><h4><a href="GUIDE_PROJET.html">GUIDE_PROJET.html</a> · EXPLICATION_CODE.html</h4><div class="badges"><span class="bd doc">DOC</span></div>
+    <dl><dt>Rôle</dt><dd>Le parcours d'apprentissage (ordre de lecture, démo) et ce document (rôle des fichiers, lancement).</dd></dl></div>
+</section>
+
+<section class="card" id="backend">
+  <h3>backend/app/ — le serveur</h3>
+  <div class="file" id="f-main"><h4><a href="backend/app/main.py">backend/app/main.py</a></h4><div class="badges"><span class="bd core">CŒUR</span></div>
+    <dl><dt>Rôle</dt><dd>Point d'entrée : c'est le fichier que lance <code>uvicorn backend.app.main:app</code> (<code>app</code> = l'objet FastAPI défini ici).</dd>
+    <dt>Contenu</dt><dd>
+      <ul>
+        <li><code>seed_demo_data()</code> : crée 3 appareils de démo si la base est vide (#1 MQTT topic <code>iot/devices/1/telemetry</code>, #2 HTTP, #3 CoAP).</li>
+        <li><code>lifespan()</code> : au <b>démarrage</b> → crée les tables, seed, démarre MQTT puis CoAP ; à l'<b>arrêt</b> → arrête CoAP puis MQTT.</li>
+        <li>Middleware <b>CORS</b> (sites autorisés à appeler l'API).</li>
+        <li>Branchement des 5 routeurs sous <code>/api/v1</code>.</li>
+        <li><code>GET /health</code> : état (API, MQTT connecté, CoAP actif) — utilisé par le badge en haut des pages.</li>
+        <li>Sert le dossier <code>frontend/</code> sous <code>/ui</code> et <code>/</code> renvoie le dashboard.</li>
+      </ul></dd>
+    <dt>Quand le modifier</dt><dd>Pour ajouter un routeur, un service à démarrer, ou changer l'ordre de démarrage.</dd></dl></div>
+</section>
+
+<section class="card" id="core">
+  <h3>backend/app/core/ — configuration et logs</h3>
+  <div class="file"><h4><a href="backend/app/core/config.py">config.py</a></h4><div class="badges"><span class="bd imp">IMPORTANT</span></div>
+    <dl><dt>Rôle</dt><dd>Classe <code>Settings</code> (pydantic-settings) : lit le fichier <code>.env</code> et donne des valeurs par défaut si une variable manque.</dd>
+    <dt>Utilité</dt><dd>Partout dans le code : <code>from backend.app.core.config import settings</code> puis <code>settings.mqtt_host</code>, etc. Propriété <code>cors_origins_list</code> : transforme <code>"a,b,c"</code> en liste.</dd></dl></div>
+  <div class="file"><h4><a href="backend/app/core/logging_config.py">logging_config.py</a></h4><div class="badges"><span class="bd std">SUPPORT</span></div>
+    <dl><dt>Rôle</dt><dd><code>setup_logging()</code> : format des messages affichés dans le terminal (date | niveau | module | message).</dd>
+    <dt>Utilité</dt><dd>C'est grâce à lui que vous voyez « Abonné au topic MQTT… », « Serveur CoAP démarré… » et les erreurs.</dd></dl></div>
+</section>
+
+<section class="card" id="db">
+  <h3>backend/app/db/ — base de données</h3>
+  <div class="file"><h4><a href="backend/app/db/database.py">database.py</a></h4><div class="badges"><span class="bd imp">IMPORTANT</span></div>
+    <dl><dt>Rôle</dt><dd>Connexion à SQLite.</dd>
+    <dt>Contenu</dt><dd><code>_ensure_sqlite_dir()</code> crée le dossier <code>data/</code> si besoin · <code>engine</code> (la connexion) · <code>SessionLocal</code> (ouvre une « session » = une conversation avec la base) · <code>Base</code> (classe mère des tables) · <code>get_db()</code> : donne une session à chaque requête API puis la ferme.</dd></dl></div>
+  <div class="file"><h4><a href="backend/app/db/models.py">models.py</a></h4><div class="badges"><span class="bd core">CŒUR</span></div>
+    <dl><dt>Rôle</dt><dd>Les 4 tables, écrites comme des classes Python (ORM SQLAlchemy).</dd>
+    <dt>Contenu</dt><dd>
+      <table>
+        <tr><th>Classe</th><th>Table</th><th>Champs principaux</th></tr>
+        <tr><td><code>Device</code></td><td>devices</td><td>name, device_type, protocol, is_active, mqtt_topic, http_endpoint_hint, coap_resource, metadata_json, dates</td></tr>
+        <tr><td><code>Measurement</code></td><td>measurements</td><td>device_id, metric, value, unit, protocol, measured_at, received_at</td></tr>
+        <tr><td><code>AlertRule</code></td><td>alert_rules</td><td>device_id, metric, operator, threshold, severity, is_active</td></tr>
+        <tr><td><code>Alert</code></td><td>alerts</td><td>device_id, measurement_id, rule_id, metric, value, threshold, severity, message, status, created_at, resolved_at</td></tr>
+      </table>
+      Plus la classe <code>DateTime</code> : toutes les dates sont stockées et renvoyées en <b>UTC avec fuseau</b> (ex. <code>…Z</code>), pour que le navigateur affiche la bonne heure locale. Supprimer un <code>Device</code> supprime ses mesures, règles et alertes (cascade).</dd>
+    <dt>Quand le modifier</dt><dd>Pour ajouter un champ ou une table ; il faut ensuite adapter <code>schemas/</code>, les services, les routes, l'UI, et supprimer <code>data/iot_platform.db</code> (pas de migration).</dd></dl></div>
+</section>
+
+<section class="card" id="schemas">
+  <h3>backend/app/schemas/ — formats et validation de l'API</h3>
+  <div class="info">Un « schéma » (Pydantic) décrit le JSON attendu ou renvoyé. Si le JSON reçu ne correspond pas, FastAPI répond automatiquement <b>422</b> avec le détail de l'erreur. Les classes <code>…Create</code> = création, <code>…Update</code> = modification partielle, <code>…Out</code> = réponse.</div>
+  <div class="file"><h4><a href="backend/app/schemas/device.py">device.py</a></h4><div class="badges"><span class="bd imp">IMPORTANT</span></div>
+    <dl><dt>Contenu</dt><dd><code>DeviceBase</code>, <code>DeviceCreate</code>, <code>DeviceUpdate</code>, <code>DeviceOut</code>. Met le protocole en majuscules ; n'accepte que MQTT/HTTP/COAP ; <b>exige un topic pour un appareil MQTT</b>.</dd></dl></div>
+  <div class="file"><h4><a href="backend/app/schemas/measurement.py">measurement.py</a></h4><div class="badges"><span class="bd std">SUPPORT</span></div>
+    <dl><dt>Contenu</dt><dd><code>MeasurementOut</code> (format des mesures renvoyées par l'API), <code>MeasurementIngest</code> et <code>NormalizedMeasurement</code> (description du format canonique, pour la documentation).</dd></dl></div>
+  <div class="file"><h4><a href="backend/app/schemas/alert.py">alert.py</a></h4><div class="badges"><span class="bd std">SUPPORT</span></div>
+    <dl><dt>Contenu</dt><dd><code>AlertRuleCreate</code> (device_id, metric 1–80 caractères, operator <code>gt|gte|lt|lte</code>, threshold, severity <code>info|warning|critical</code>), <code>AlertRuleUpdate</code>, <code>AlertRuleOut</code>, <code>AlertOut</code>.</dd></dl></div>
+</section>
+
+<section class="card" id="adapters">
+  <h3>backend/app/adapters/ — un adaptateur par protocole</h3>
+  <div class="info">Un adaptateur fait UNE chose : transformer le message brut reçu (octets ou texte) en <b>dictionnaire Python</b>. Il ne stocke rien. S'il échoue, il lève <code>ValueError</code> (→ 422 en HTTP, 4.00 en CoAP, message ignoré en MQTT).</div>
+  <div class="file"><h4><a href="backend/app/adapters/base.py">base.py</a></h4><div class="badges"><span class="bd std">SUPPORT</span></div>
+    <dl><dt>Rôle</dt><dd><code>ProtocolAdapter</code> : le « contrat » commun — tout adaptateur doit avoir <code>parse_message(raw_message, device_config) -> dict</code>.</dd></dl></div>
+  <div class="file"><h4><a href="backend/app/adapters/http_adapter.py">http_adapter.py</a></h4><div class="badges"><span class="bd proto">PROTOCOLE</span></div>
+    <dl><dt>Rôle</dt><dd>FastAPI a déjà décodé le JSON : vérifie seulement que c'est bien un objet <code>{…}</code>.</dd></dl></div>
+  <div class="file"><h4><a href="backend/app/adapters/mqtt_adapter.py">mqtt_adapter.py</a> · <a href="backend/app/adapters/coap_adapter.py">coap_adapter.py</a></h4><div class="badges"><span class="bd proto">PROTOCOLE</span></div>
+    <dl><dt>Rôle</dt><dd>Octets → texte UTF-8 → JSON → vérifie que c'est un objet. Erreurs claires : « JSON invalide », « doit être un objet JSON ».</dd></dl></div>
+</section>
+
+<section class="card" id="services">
+  <h3>backend/app/services/ — la logique métier</h3>
+  <div class="file" id="f-measurement"><h4><a href="backend/app/services/measurement_service.py">measurement_service.py</a></h4><div class="badges"><span class="bd core">CŒUR</span></div>
+    <dl><dt>Rôle</dt><dd><b>Le fichier le plus important</b> : transforme n'importe quel message en mesures « canoniques » et les enregistre. C'est lui qui rend la plateforme <b>générique</b>.</dd>
+    <dt>Fonctions</dt><dd>
+      <ul>
+        <li><code>_parse_timestamp()</code> : lit une date ISO 8601 (accepte <code>Z</code>), sinon prend « maintenant ».</li>
+        <li><code>_finite_number()</code> : refuse les booléens, texte, NaN, infini.</li>
+        <li><code>normalize_payload()</code> : accepte 3 formats → liste de mesures :<br>
+          liste <code>{"measurements":[{"metric":"temperature","value":25.4,"unit":"C"}]}</code><br>
+          unique <code>{"metric":"temperature","value":25.4}</code><br>
+          plat <code>{"temperature":25.4,"humidity":60}</code> (utilisé par les simulateurs).</li>
+        <li><code>ingest_measurements()</code> : vérifie appareil actif + bon protocole → normalise → pour chaque mesure : enregistre + <code>evaluate_measurement()</code> → <b>un seul commit</b> (tout ou rien). Appelée par les 3 protocoles.</li>
+        <li><code>list_measurements()</code> / <code>latest_measurements()</code> : lecture avec filtres (appareil, métrique, période, pagination).</li>
+      </ul></dd></dl></div>
+  <div class="file" id="f-alert"><h4><a href="backend/app/services/alert_service.py">alert_service.py</a></h4><div class="badges"><span class="bd core">CŒUR</span></div>
+    <dl><dt>Rôle</dt><dd>Évalue les règles d'alerte pour chaque nouvelle mesure.</dd>
+    <dt>Fonctions</dt><dd><code>_matches()</code> : compare valeur et seuil (gt &gt;, gte ≥, lt &lt;, lte ≤). <code>evaluate_measurement()</code> : condition vraie et pas d'alerte active → crée une alerte ; déjà active → rien (<b>anti-doublon</b>) ; condition fausse et alerte active → <b>résolue automatiquement</b>. Ne fait pas de commit (c'est l'appelant).</dd></dl></div>
+  <div class="file" id="f-device"><h4><a href="backend/app/services/device_service.py">device_service.py</a></h4><div class="badges"><span class="bd imp">IMPORTANT</span></div>
+    <dl><dt>Rôle</dt><dd>Gestion des appareils en base.</dd>
+    <dt>Fonctions</dt><dd><code>list_devices</code>, <code>get_device</code>, <code>get_device_by_mqtt_topic</code> (seulement parmi les appareils MQTT), <code>get_device_by_coap_resource</code>, <code>create_device</code> (remplit automatiquement l'endpoint HTTP / la ressource CoAP, remplace <code>{id}</code> par le vrai numéro), <code>update_device</code>, <code>delete_device</code>.</dd></dl></div>
+  <div class="file" id="f-mqtt"><h4><a href="backend/app/services/mqtt_manager.py">mqtt_manager.py</a></h4><div class="badges"><span class="bd proto">PROTOCOLE</span><span class="bd imp">IMPORTANT</span></div>
+    <dl><dt>Rôle</dt><dd>Le <b>client MQTT</b> du backend (classe <code>MQTTManager</code>, objet unique <code>mqtt_manager</code>). Tourne dans son propre <b>thread</b> (bibliothèque paho).</dd>
+    <dt>Méthodes</dt><dd>
+      <ul>
+        <li><code>start()</code> / <code>stop()</code> : connexion au broker (en arrière-plan, reconnexion automatique) / déconnexion.</li>
+        <li><code>_on_connect()</code> : abonnement au joker <code>iot/devices/+/telemetry</code> puis aux topics personnalisés.</li>
+        <li><code>refresh_subscriptions()</code> : compare les topics voulus (appareils MQTT actifs) et les abonnements actuels → s'abonne / se désabonne. <b>Anti-doublon</b> : ignore les topics déjà couverts par le joker. Appelée aussi après chaque création/modification/suppression d'appareil.</li>
+        <li><code>_on_message()</code> : à chaque message → trouve l'appareil par son topic exact → vérifie MQTT + actif → <code>MQTTAdapter</code> → <code>ingest_measurements</code>. Erreur → rollback + log, sans plantage.</li>
+      </ul></dd></dl></div>
+  <div class="file" id="f-coap"><h4><a href="backend/app/services/coap_server.py">coap_server.py</a></h4><div class="badges"><span class="bd proto">PROTOCOLE</span><span class="bd imp">IMPORTANT</span></div>
+    <dl><dt>Rôle</dt><dd>Le <b>serveur CoAP</b> intégré (bibliothèque aiocoap, asynchrone), port UDP 5683.</dd>
+    <dt>Classes</dt><dd>
+      <ul>
+        <li><code>CoAPManager</code> : <code>start()</code> (essaie l'adresse configurée puis une adresse de secours), <code>stop()</code>, <code>resolve_device()</code> (par ressource configurée, sinon par l'id dans <code>/iot/devices/{id}/telemetry</code>).</li>
+        <li><code>DynamicCoAPSite</code> : le « routeur » CoAP qui envoie les chemins <code>/iot/…</code> vers le handler.</li>
+        <li><code>CoAPTelemetryResource</code> : traite les POST/PUT ; enregistre via <code>asyncio.to_thread</code> (la base est synchrone) ; répond 2.01 / 4.00 / 4.03 / 4.04 / 5.00 avec un corps JSON.</li>
+      </ul></dd>
+    <dt>Attention</dt><dd>Code adapté à aiocoap 0.4.x : ne pas changer la façon de router sans tester.</dd></dl></div>
+</section>
+
+<section class="card" id="routes">
+  <h3>backend/app/api/routes/ — l'API REST</h3>
+  <div class="info">Chaque fichier est un « routeur » FastAPI. <code>Depends(get_db)</code> fournit une session de base ; <code>response_model</code> formate la réponse avec un schéma. Toutes les routes sont testables sur <code>http://127.0.0.1:8000/docs</code>.</div>
+  <div class="file"><h4><a href="backend/app/api/routes/devices.py">devices.py</a></h4><div class="badges"><span class="bd imp">IMPORTANT</span></div>
+    <dl><dt>Routes</dt><dd><code>GET/POST /devices</code>, <code>GET/PUT/DELETE /devices/{id}</code>. Après chaque création/modification/suppression : <code>_sync_mqtt()</code> met à jour les abonnements MQTT (une erreur MQTT ne fait jamais échouer la requête).</dd></dl></div>
+  <div class="file"><h4><a href="backend/app/api/routes/ingestion.py">ingestion.py</a></h4><div class="badges"><span class="bd proto">PROTOCOLE</span></div>
+    <dl><dt>Routes</dt><dd><code>POST /ingest/http/{device_id}</code> : point d'entrée HTTP des capteurs. 200 / 404 / 400 / 422.</dd></dl></div>
+  <div class="file"><h4><a href="backend/app/api/routes/measurements.py">measurements.py</a></h4><div class="badges"><span class="bd std">SUPPORT</span></div>
+    <dl><dt>Routes</dt><dd><code>GET /measurements?device_id=&amp;metric=&amp;start=&amp;end=&amp;limit=&amp;offset=</code> (limit ≤ 1000) et <code>GET /measurements/latest?limit=</code>.</dd></dl></div>
+  <div class="file"><h4><a href="backend/app/api/routes/alerts.py">alerts.py</a></h4><div class="badges"><span class="bd imp">IMPORTANT</span></div>
+    <dl><dt>Routes</dt><dd>Règles : <code>POST/GET /alert-rules</code>, <code>PUT/DELETE /alert-rules/{id}</code> (404 si l'appareil n'existe pas ; désactiver une règle résout son alerte). Alertes : <code>GET /alerts?status=&amp;device_id=</code>, <code>PATCH /alerts/{id}/resolve</code>.</dd></dl></div>
+  <div class="file"><h4><a href="backend/app/api/routes/dashboard.py">dashboard.py</a></h4><div class="badges"><span class="bd std">SUPPORT</span></div>
+    <dl><dt>Routes</dt><dd><code>GET /dashboard/summary</code> : nombre d'appareils (actifs/inactifs), de mesures, d'alertes actives, mesures par protocole, 10 dernières mesures.</dd></dl></div>
+</section>
+
+<section class="card" id="init">
+  <h3>Les fichiers <code>__init__.py</code> et le dossier <code>repositories/</code></h3>
+  <dl><dt>__init__.py</dt><dd>Fichiers vides présents dans chaque dossier Python. Ils indiquent à Python que le dossier est un « paquet », ce qui permet d'écrire <code>from backend.app.services import device_service</code>. Ne pas les supprimer.</dd>
+  <dt>repositories/</dt><dd>Dossier vide (seulement un <code>__init__.py</code>), prévu au départ pour une couche d'accès aux données. Non utilisé : l'accès à la base se fait dans <code>services/</code>. Peut être ignoré.</dd>
+  <dt>__pycache__/</dt><dd>Créé automatiquement par Python (versions compilées). Ignoré par git, peut être supprimé sans risque.</dd></dl>
+</section>
+
+<section class="card" id="frontend">
+  <h3>frontend/ — l'interface web</h3>
+  <div class="info"><b>Pas de Node.js, pas de npm, pas de compilation.</b> Ce sont des fichiers HTML avec du JavaScript « simple ». Le backend les sert à l'adresse <code>http://127.0.0.1:8000/ui/…</code>. Bootstrap (mise en page) et Chart.js (graphiques) sont chargés depuis internet (CDN).</div>
+  <div class="file"><h4><a href="frontend/js/api.js">js/api.js</a></h4><div class="badges"><span class="bd fe">FRONT</span><span class="bd imp">IMPORTANT</span></div>
+    <dl><dt>Rôle</dt><dd>Fonctions communes à toutes les pages (chargé par chacune).</dd>
+    <dt>Fonctions</dt><dd><code>API_BASE</code> (adresse de l'API) · <code>apiFetch()</code> (appel API + gestion d'erreurs) · <code>errorMessage()</code> (erreurs lisibles, y compris 422) · <code>esc()</code> (échappe le HTML : protège contre l'injection de code) · <code>fmtDate()</code> (date en heure locale) · <code>protoBadge()</code> (pastille MQTT/HTTP/COAP) · <code>loadHealthBadge()</code> (badge d'état en haut) · <code>setupAutoRefresh()</code> (actualisation toutes les 5 s) · <code>showAlert()</code> (bandeau de message).</dd></dl></div>
+  <div class="file"><h4><a href="frontend/index.html">index.html</a> — Dashboard</h4><div class="badges"><span class="bd fe">FRONT</span></div>
+    <dl><dt>Affiche</dt><dd>Cartes de statistiques, graphique en anneau des mesures par protocole, 10 dernières mesures. API : <code>/dashboard/summary</code>. Actualisation auto.</dd></dl></div>
+  <div class="file"><h4><a href="frontend/devices.html">devices.html</a> — Appareils</h4><div class="badges"><span class="bd fe">FRONT</span></div>
+    <dl><dt>Affiche</dt><dd>Tableau des appareils + boutons Modifier / Activer-Désactiver / Supprimer. API : <code>/devices</code>.</dd></dl></div>
+  <div class="file"><h4><a href="frontend/device-form.html">device-form.html</a> — Formulaire appareil</h4><div class="badges"><span class="bd fe">FRONT</span></div>
+    <dl><dt>Affiche</dt><dd>Création (sans <code>?id=</code>) ou modification (<code>?id=3</code>). Le champ de configuration change selon le protocole (topic MQTT, endpoint HTTP, ressource CoAP). API : <code>POST/PUT /devices</code>.</dd></dl></div>
+  <div class="file"><h4><a href="frontend/monitoring.html">monitoring.html</a> — Monitoring</h4><div class="badges"><span class="bd fe">FRONT</span></div>
+    <dl><dt>Affiche</dt><dd>Filtres (appareil, métrique, limite, période rapide, Du/Au), graphique en courbe, tableau des mesures. API : <code>/measurements</code>. Actualisation auto.</dd></dl></div>
+  <div class="file"><h4><a href="frontend/alerts.html">alerts.html</a> — Alertes</h4><div class="badges"><span class="bd fe">FRONT</span></div>
+    <dl><dt>Affiche</dt><dd>Formulaire de création de règle, tableau des règles (Modifier, Activer/Désactiver, Supprimer), tableau des alertes (filtre statut, bouton Résoudre). API : <code>/alert-rules</code>, <code>/alerts</code>. Actualisation auto.</dd></dl></div>
+  <div class="file"><h4><a href="frontend/css/styles.css">css/styles.css</a></h4><div class="badges"><span class="bd std">SUPPORT</span></div>
+    <dl><dt>Rôle</dt><dd>Quelques styles en plus de Bootstrap (couleurs, textes secondaires).</dd></dl></div>
+</section>
+
+<section class="card" id="simulators">
+  <h3>simulators/ — faux capteurs pour la démonstration</h3>
+  <table>
+    <tr><th>Fichier</th><th>Protocole</th><th>Envoie</th><th>Options (défaut)</th></tr>
+    <tr><td><a class="path" href="simulators/http_device.py">http_device.py</a></td><td>HTTP POST</td><td>temperature (18–32), humidity (35–75)</td><td><code>--url</code> (…/ingest/http/2), <code>--interval</code> (5), <code>--device-id</code> (2)</td></tr>
+    <tr><td><a class="path" href="simulators/mqtt_device.py">mqtt_device.py</a></td><td>MQTT publish</td><td>temperature (18–35)</td><td><code>--host</code> (127.0.0.1), <code>--port</code> (1883), <code>--topic</code> (iot/devices/1/telemetry), <code>--interval</code> (5)</td></tr>
+    <tr><td><a class="path" href="simulators/coap_device.py">coap_device.py</a></td><td>CoAP POST</td><td>co2 (400–1200), temperature (19–30)</td><td><code>--host</code>, <code>--port</code> (5683), <code>--device-id</code> (3), <code>--resource</code>, <code>--interval</code> (5)</td></tr>
+  </table>
+  <p>Tous envoient le format « plat » avec un <code>timestamp</code> UTC, en boucle jusqu'à <b>Ctrl+C</b>. Ils remplacent de vrais capteurs pendant la démo.</p>
+</section>
+
+<section class="card" id="scripts">
+  <h3>scripts/</h3>
+  <div class="file"><h4><a href="scripts/seed.py">seed.py</a></h4><div class="badges"><span class="bd std">SUPPORT</span></div>
+    <dl><dt>Rôle</dt><dd>Crée les 3 appareils de démo si la base est vide (ne fait rien sinon). Le backend fait déjà la même chose au démarrage ; ce script sert à le faire sans lancer le serveur.</dd>
+    <dt>Commande</dt><dd><code>python -m scripts.seed</code></dd></dl></div>
+</section>
+
+<section class="card" id="docs">
+  <h3>docs/ — documentation</h3>
+  <table>
+    <tr><th>Fichier</th><th>Contenu</th></tr>
+    <tr><td><a class="path" href="docs/requirements.md">requirements.md</a></td><td>Exigences fonctionnelles</td></tr>
+    <tr><td><a class="path" href="docs/architecture.md">architecture.md</a></td><td>Architecture et flux</td></tr>
+    <tr><td><a class="path" href="docs/decisions.md">decisions.md</a></td><td>Choix techniques et leurs raisons</td></tr>
+    <tr><td><a class="path" href="docs/demo-script.md">demo-script.md</a></td><td>Déroulé de la démonstration</td></tr>
+    <tr><td><a class="path" href="docs/defense-qa.md">defense-qa.md</a></td><td>Questions/réponses pour la soutenance</td></tr>
+    <tr><td><a class="path" href="docs/manual-checks.md">manual-checks.md</a></td><td>Vérifications manuelles</td></tr>
+  </table>
+</section>
+
+<section class="card" id="uml">
+  <h3>uml_diagrams/ — diagrammes UML</h3>
+  <p>7 diagrammes (cas d'utilisation, composants, classes, séquences HTTP/MQTT/CoAP, activité). Sources texte <code>.mmd</code> (Mermaid), images prêtes pour le rapport dans <code>images/</code> (PNG et SVG), page de consultation <code>index.html</code>. Voir <a class="path" href="uml_diagrams/README.md">uml_diagrams/README.md</a>.</p>
+</section>
+
+<section class="card" id="mosq">
+  <h3>mosquitto-docker/ — configuration du broker MQTT</h3>
+  <div class="file"><h4><a href="mosquitto-docker/mosquitto.conf">mosquitto.conf</a></h4><div class="badges"><span class="bd proto">PROTOCOLE</span></div>
+    <dl><dt>Rôle</dt><dd>Configuration de Mosquitto utilisée par le conteneur Docker <code>pfa-mosquitto</code> : écoute sur le port 1883, accès sans mot de passe (prototype local), pas de sauvegarde sur disque, logs dans le terminal Docker.</dd>
+    <dt>Utilité</dt><dd>Le broker est l'intermédiaire indispensable de MQTT : les capteurs y publient, le backend y est abonné.</dd></dl></div>
+</section>
+
+<section class="card" id="generated">
+  <h3>Dossiers et fichiers créés à l'exécution (non versionnés)</h3>
+  <table>
+    <tr><th>Élément</th><th>Créé par</th><th>Contenu</th><th>Peut-on le supprimer ?</th></tr>
+    <tr><td><code>.venv/</code></td><td><code>py -3.11 -m venv .venv</code></td><td>Python et les bibliothèques du projet</td><td>Oui (à recréer avec l'étape d'installation)</td></tr>
+    <tr><td><code>.env</code></td><td><code>Copy-Item .env.example .env</code></td><td>Votre configuration</td><td>Oui (valeurs par défaut utilisées)</td></tr>
+    <tr><td><code>data/iot_platform.db</code></td><td>Le backend au 1er lancement</td><td>Toutes les données (appareils, mesures, règles, alertes)</td><td>Oui, backend arrêté : repart d'une base vide + 3 appareils de démo</td></tr>
+    <tr><td><code>__pycache__/</code></td><td>Python</td><td>Fichiers compilés</td><td>Oui</td></tr>
+    <tr><td><code>.vscode/</code></td><td>VS Code (si vous ajoutez une config)</td><td>Réglages de l'éditeur</td><td>Oui</td></tr>
+  </table>
+</section>
+
+<!-- ======================================================================= -->
+<h2 class="part p3">3. Lancement pas à pas — de VS Code à l'exécution</h2>
+
+<section class="card" id="run-vscode">
+  <h3>Étape 1 — Ouvrir le projet dans VS Code</h3>
+  <div class="step"><div class="n">1</div><div class="body"><h4>Ouvrir le dossier</h4>
+    VS Code → <b>Fichier › Ouvrir le dossier…</b> → choisir <code>C:\Users\lenovo\Desktop\S9\PFA\Projet-PFA-5eme</code>. Si VS Code demande « Faire confiance aux auteurs ? », répondre <b>Oui</b>.
+    <div class="cmd"><span class="lbl">Ou depuis PowerShell</span>code "C:\Users\lenovo\Desktop\S9\PFA\Projet-PFA-5eme"</div></div></div>
+  <div class="step"><div class="n">2</div><div class="body"><h4>Installer les extensions utiles (une seule fois)</h4>
+    Barre de gauche → icône <b>Extensions</b> (Ctrl+Shift+X) :
+    <ul>
+      <li><b>Python</b> (Microsoft) — indispensable : exécution, choix de l'interpréteur, débogage.</li>
+      <li><b>Pylance</b> — installé avec Python : autocomplétion, navigation dans le code (Ctrl+clic).</li>
+      <li><i>Facultatif</i> : <b>Docker</b> (voir le conteneur Mosquitto), <b>Markdown Preview Mermaid Support</b> (voir les diagrammes <code>.mmd</code>).</li>
+    </ul></div></div>
+  <div class="step"><div class="n">3</div><div class="body"><h4>Ouvrir un terminal intégré</h4>
+    Menu <b>Terminal › Nouveau terminal</b> (ou <b>Ctrl+ù</b> / <b>Ctrl+`</b>). Vérifier que c'est <b>PowerShell</b> et que le dossier courant est celui du projet. Le bouton <b>+</b> du panneau terminal ouvre d'autres terminaux (il en faudra 4 pour la démo complète).</div></div>
+</section>
+
+<section class="card" id="run-install">
+  <h3>Étape 2 — Installation (une seule fois)</h3>
+  <div class="step"><div class="n">4</div><div class="body"><h4>Créer l'environnement Python</h4>
+    <div class="cmd"><span class="lbl">Vérifier Python 3.11</span>py -3.11 --version</div>
+    <div class="cmd"><span class="lbl">Créer l'environnement virtuel .venv</span>py -3.11 -m venv .venv</div>
+    <div class="cmd"><span class="lbl">L'activer (à refaire dans CHAQUE nouveau terminal)</span>.venv\Scripts\Activate.ps1</div>
+    <div class="tip">Si PowerShell refuse (« l'exécution de scripts est désactivée ») : <code>Set-ExecutionPolicy -Scope Process -ExecutionPolicy Bypass</code> puis relancer l'activation. Le terminal doit afficher <code>(.venv)</code> au début de la ligne.</div></div></div>
+  <div class="step"><div class="n">5</div><div class="body"><h4>Choisir cet interpréteur dans VS Code</h4>
+    <b>Ctrl+Shift+P</b> → « <b>Python: Select Interpreter</b> » → choisir <code>.\.venv\Scripts\python.exe</code>. Ainsi VS Code active automatiquement le venv dans les nouveaux terminaux et Pylance trouve les bibliothèques (plus de soulignements rouges sur les imports).</div></div>
+  <div class="step"><div class="n">6</div><div class="body"><h4>Installer les bibliothèques</h4>
+    <div class="cmd"><span class="lbl">Avec le venv activé</span>python -m pip install --upgrade pip
+pip install -r requirements.txt</div>
+    <div class="cmd"><span class="lbl">Vérifier</span>pip list</div></div></div>
+  <div class="step"><div class="n">7</div><div class="body"><h4>Créer le fichier de configuration</h4>
+    <div class="cmd"><span class="lbl">Copier le modèle</span>Copy-Item .env.example .env</div>
+    Les valeurs par défaut conviennent pour un lancement local.</div></div>
+  <div class="step"><div class="n">8</div><div class="body"><h4>(Facultatif) Vérifier que le code se compile</h4>
+    <div class="cmd"><span class="lbl">Contrôle de syntaxe de tout le backend</span>python -m compileall -q backend simulators scripts</div></div></div>
+</section>
+
+<section class="card" id="run-broker">
+  <h3>Étape 3 — Démarrer le broker MQTT (Docker)</h3>
+  <div class="step"><div class="n">9</div><div class="body"><h4>Lancer Docker Desktop</h4>
+    Ouvrir l'application <b>Docker Desktop</b> et attendre « Engine running ».</div></div>
+  <div class="step"><div class="n">10</div><div class="body"><h4>Démarrer le conteneur Mosquitto</h4>
+    <div class="cmd"><span class="lbl">Voir s'il tourne déjà</span>docker ps --filter name=pfa-mosquitto</div>
+    <div class="cmd"><span class="lbl">Le démarrer s'il est arrêté</span>docker start pfa-mosquitto</div>
+    <div class="cmd"><span class="lbl">S'il n'existe pas : le créer (depuis le dossier du projet)</span>docker run -d --name pfa-mosquitto --restart unless-stopped -p 127.0.0.1:1883:1883 -v "${PWD}\mosquitto-docker\mosquitto.conf:/mosquitto/config/mosquitto.conf:ro" eclipse-mosquitto:2</div>
+    <div class="cmd"><span class="lbl">Voir ses logs (Ctrl+C pour quitter)</span>docker logs -f pfa-mosquitto</div>
+    <div class="info">Sans broker, le backend démarre quand même : HTTP et CoAP fonctionnent, seul MQTT est indisponible.</div></div></div>
+</section>
+
+<section class="card" id="run-backend">
+  <h3>Étape 4 — Lancer le backend</h3>
+  <div class="step"><div class="n">11</div><div class="body"><h4>Terminal 1 : démarrer le serveur</h4>
+    <div class="cmd"><span class="lbl">Venv activé, dans le dossier du projet</span>uvicorn backend.app.main:app --reload</div>
+    <ul>
+      <li><code>backend.app.main</code> = le fichier <code>backend/app/main.py</code> ; <code>:app</code> = l'objet FastAPI qu'il contient.</li>
+      <li><code>--reload</code> : redémarre tout seul quand vous enregistrez un fichier Python (pratique en développement).</li>
+    </ul>
+    <div class="ok">Dans les logs on doit voir : <code>Abonné au topic MQTT: iot/devices/+/telemetry</code>, <code>Serveur CoAP démarré sur 127.0.0.1:5683</code>, <code>Uvicorn running on http://127.0.0.1:8000</code>. Au premier lancement, <code>data/iot_platform.db</code> et les 3 appareils de démo sont créés.</div>
+    <div class="cmd"><span class="lbl">Variante : autre port (si 8000 est occupé)</span>uvicorn backend.app.main:app --reload --port 8001</div>
+    <div class="cmd"><span class="lbl">Variante : sans MQTT (pas de Docker)</span>$env:MQTT_ENABLED="false"; uvicorn backend.app.main:app --reload</div>
+    Ce terminal reste occupé par le serveur : <b>ne pas le fermer</b> pendant l'utilisation.</div></div>
+</section>
+
+<section class="card" id="run-frontend">
+  <h3>Étape 5 — Utiliser le frontend</h3>
+  <div class="info"><b>Il n'y a rien à lancer pour le frontend</b> : dès que le backend tourne, les pages sont disponibles. Pas de <code>npm install</code>, pas de Live Server.</div>
+  <table>
+    <tr><th>Page</th><th>Adresse</th></tr>
+    <tr><td>Dashboard</td><td><a href="http://127.0.0.1:8000/">http://127.0.0.1:8000/</a></td></tr>
+    <tr><td>Appareils</td><td><a href="http://127.0.0.1:8000/ui/devices.html">http://127.0.0.1:8000/ui/devices.html</a></td></tr>
+    <tr><td>Ajouter / modifier un appareil</td><td><a href="http://127.0.0.1:8000/ui/device-form.html">http://127.0.0.1:8000/ui/device-form.html</a></td></tr>
+    <tr><td>Monitoring</td><td><a href="http://127.0.0.1:8000/ui/monitoring.html">http://127.0.0.1:8000/ui/monitoring.html</a></td></tr>
+    <tr><td>Alertes</td><td><a href="http://127.0.0.1:8000/ui/alerts.html">http://127.0.0.1:8000/ui/alerts.html</a></td></tr>
+    <tr><td>Documentation API (Swagger)</td><td><a href="http://127.0.0.1:8000/docs">http://127.0.0.1:8000/docs</a></td></tr>
+    <tr><td>État du système</td><td><a href="http://127.0.0.1:8000/health">http://127.0.0.1:8000/health</a></td></tr>
+  </table>
+  <p><b>Modifier le frontend :</b> éditer un fichier de <code>frontend/</code>, enregistrer, puis <b>F5</b> dans le navigateur (Ctrl+F5 pour vider le cache). Pas besoin de redémarrer le backend.</p>
+  <div class="warn">N'ouvrez pas les pages par double-clic (<code>file:///…</code>) ni avec Live Server : elles appellent l'API à la même adresse qu'elles, il faut donc passer par <code>http://127.0.0.1:8000</code>.</div>
+  <p>Bouton <b>F12</b> du navigateur → onglet <b>Console</b> (erreurs JavaScript) et <b>Réseau</b> (appels à l'API) pour déboguer.</p>
+</section>
+
+<section class="card" id="run-sims">
+  <h3>Étape 6 — Lancer les simulateurs (capteurs)</h3>
+  <p>Ouvrir <b>3 terminaux de plus</b> dans VS Code (bouton <b>+</b>), activer le venv dans chacun (automatique si l'interpréteur a été choisi à l'étape 5).</p>
+  <div class="cmd"><span class="lbl">Terminal 2 — capteur HTTP (appareil #2)</span>python simulators/http_device.py --url http://127.0.0.1:8000/api/v1/ingest/http/2</div>
+  <div class="cmd"><span class="lbl">Terminal 3 — capteur MQTT (appareil #1)</span>python simulators/mqtt_device.py --host 127.0.0.1 --port 1883 --topic iot/devices/1/telemetry</div>
+  <div class="cmd"><span class="lbl">Terminal 4 — capteur CoAP (appareil #3)</span>python simulators/coap_device.py --host 127.0.0.1 --port 5683 --device-id 3</div>
+  <div class="cmd"><span class="lbl">Variante : envoi plus rapide (toutes les 2 s)</span>python simulators/http_device.py --interval 2</div>
+  <div class="ok">Sur le dashboard, le compteur de mesures augmente toutes les 5 s et les 3 protocoles apparaissent dans le graphique. Arrêter un simulateur : <b>Ctrl+C</b>.</div>
+  <div class="tip">Les numéros #1/#2/#3 valent pour une base neuve. Si vous avez supprimé/recréé des appareils, vérifiez les numéros dans la page Appareils.</div>
+</section>
+
+<section class="card" id="run-check">
+  <h3>Étape 7 — Vérifier et tester à la main</h3>
+  <div class="cmd"><span class="lbl">État du système</span>Invoke-RestMethod http://127.0.0.1:8000/health | ConvertTo-Json</div>
+  <div class="cmd"><span class="lbl">Liste des appareils</span>Invoke-RestMethod http://127.0.0.1:8000/api/v1/devices | Format-Table id, name, protocol, is_active</div>
+  <div class="cmd"><span class="lbl">Envoyer une mesure HTTP</span>Invoke-RestMethod -Method Post -Uri http://127.0.0.1:8000/api/v1/ingest/http/2 -ContentType "application/json" -Body '{"temperature": 25, "humidity": 50}'</div>
+  <div class="cmd"><span class="lbl">Créer une règle d'alerte (temperature > 30 sur l'appareil #2)</span>Invoke-RestMethod -Method Post -Uri http://127.0.0.1:8000/api/v1/alert-rules -ContentType "application/json" -Body '{"device_id": 2, "metric": "temperature", "operator": "gt", "threshold": 30, "severity": "warning"}'</div>
+  <div class="cmd"><span class="lbl">Déclencher l'alerte</span>Invoke-RestMethod -Method Post -Uri http://127.0.0.1:8000/api/v1/ingest/http/2 -ContentType "application/json" -Body '{"temperature": 35}'</div>
+  <div class="cmd"><span class="lbl">Voir les alertes actives</span>Invoke-RestMethod "http://127.0.0.1:8000/api/v1/alerts?status=active" | Format-Table id, metric, value, threshold, status</div>
+  <div class="cmd"><span class="lbl">Dernières mesures</span>Invoke-RestMethod "http://127.0.0.1:8000/api/v1/measurements/latest?limit=5" | Format-Table device_id, metric, value, protocol, measured_at</div>
+  <div class="cmd"><span class="lbl">Erreur attendue (422 : valeur non numérique)</span>Invoke-RestMethod -Method Post -Uri http://127.0.0.1:8000/api/v1/ingest/http/2 -ContentType "application/json" -Body '{"temperature": "chaud"}'</div>
+  <p>Toutes ces routes peuvent aussi être testées sans commande dans <b>Swagger</b> (<code>/docs</code>) : « Try it out » → « Execute ».</p>
+</section>
+
+<section class="card" id="run-debug">
+  <h3>Étape 8 (facultatif) — Déboguer avec VS Code (F5 et points d'arrêt)</h3>
+  <p>Pour arrêter le programme sur une ligne et inspecter les variables (ex. dans <code>measurement_service.py</code>) :</p>
+  <ol>
+    <li>Créer le fichier <code>.vscode/launch.json</code> avec le contenu ci-dessous (ce dossier est ignoré par git).</li>
+    <li>Arrêter l'uvicorn du terminal 1 (Ctrl+C) pour libérer le port.</li>
+    <li>Cliquer dans la marge à gauche d'une ligne (point rouge = point d'arrêt), puis <b>F5</b> → « Backend IoT ».</li>
+    <li>Envoyer une mesure : l'exécution s'arrête sur la ligne ; F10 = ligne suivante, F5 = continuer.</li>
+  </ol>
+  <div class="cmd"><span class="lbl">.vscode/launch.json</span>{
+  "version": "0.2.0",
+  "configurations": [
+    {
+      "name": "Backend IoT",
+      "type": "debugpy",
+      "request": "launch",
+      "module": "uvicorn",
+      "args": ["backend.app.main:app", "--port", "8000"],
+      "cwd": "${workspaceFolder}",
+      "envFile": "${workspaceFolder}/.env",
+      "justMyCode": true
+    },
+    {
+      "name": "Simulateur HTTP",
+      "type": "debugpy",
+      "request": "launch",
+      "program": "${workspaceFolder}/simulators/http_device.py",
+      "args": ["--interval", "2"],
+      "cwd": "${workspaceFolder}"
+    }
+  ]
+}</div>
+</section>
+
+<section class="card" id="run-stop">
+  <h3>Étape 9 — Arrêter, relancer, réinitialiser</h3>
+  <table>
+    <tr><th>Je veux…</th><th>Faire</th></tr>
+    <tr><td>Arrêter un simulateur ou le backend</td><td><b>Ctrl+C</b> dans son terminal</td></tr>
+    <tr><td>Arrêter le broker</td><td><code>docker stop pfa-mosquitto</code></td></tr>
+    <tr><td>Relancer plus tard</td><td>Ouvrir VS Code → terminal → <code>.venv\Scripts\Activate.ps1</code> → <code>docker start pfa-mosquitto</code> → <code>uvicorn backend.app.main:app --reload</code> → simulateurs. <b>Pas besoin</b> de refaire l'installation.</td></tr>
+    <tr><td>Repartir d'une base vide</td><td>Backend arrêté, puis <code>Remove-Item data\iot_platform.db</code> ; au prochain lancement, 3 appareils de démo sont recréés</td></tr>
+    <tr><td>Réinstaller les bibliothèques</td><td><code>Remove-Item -Recurse -Force .venv</code> puis refaire l'étape 2</td></tr>
+  </table>
+</section>
+
+<!-- ======================================================================= -->
+<h2 class="part p4">4. Aide-mémoire</h2>
+
+<section class="card" id="cheat">
+  <h3>Toutes les commandes (dans l'ordre)</h3>
+  <table>
+    <tr><th>Quand</th><th>Commande</th><th>Terminal</th></tr>
+    <tr><td rowspan="5">Une seule fois</td><td><code>py -3.11 -m venv .venv</code></td><td>1</td></tr>
+    <tr><td><code>.venv\Scripts\Activate.ps1</code></td><td>1</td></tr>
+    <tr><td><code>pip install -r requirements.txt</code></td><td>1</td></tr>
+    <tr><td><code>Copy-Item .env.example .env</code></td><td>1</td></tr>
+    <tr><td><code>docker run -d --name pfa-mosquitto …</code> (si le conteneur n'existe pas)</td><td>1</td></tr>
+    <tr><td rowspan="6">À chaque séance</td><td><code>.venv\Scripts\Activate.ps1</code> (dans chaque terminal)</td><td>tous</td></tr>
+    <tr><td><code>docker start pfa-mosquitto</code></td><td>1</td></tr>
+    <tr><td><code>uvicorn backend.app.main:app --reload</code></td><td>1</td></tr>
+    <tr><td><code>python simulators/http_device.py --url http://127.0.0.1:8000/api/v1/ingest/http/2</code></td><td>2</td></tr>
+    <tr><td><code>python simulators/mqtt_device.py --topic iot/devices/1/telemetry</code></td><td>3</td></tr>
+    <tr><td><code>python simulators/coap_device.py --device-id 3</code></td><td>4</td></tr>
+    <tr><td rowspan="3">Utilitaires</td><td><code>python -m scripts.seed</code> (appareils de démo)</td><td>libre</td></tr>
+    <tr><td><code>python -m compileall -q backend</code> (vérifier la syntaxe)</td><td>libre</td></tr>
+    <tr><td><code>ruff check backend</code> (vérifier le style, facultatif)</td><td>libre</td></tr>
+    <tr><td rowspan="2">Après la soutenance</td><td><code>docker rm -f pfa-mosquitto</code></td><td>libre</td></tr>
+    <tr><td><code>docker rmi eclipse-mosquitto:2</code></td><td>libre</td></tr>
+  </table>
+</section>
+
+<section class="card" id="api">
+  <h3>Toutes les routes de l'API</h3>
+  <table>
+    <tr><th>Méthode</th><th>Adresse</th><th>Rôle</th><th>Fichier</th></tr>
+    <tr><td>GET</td><td><code>/health</code></td><td>État API / MQTT / CoAP</td><td>main.py</td></tr>
+    <tr><td>GET</td><td><code>/api/v1/devices?protocol=&amp;is_active=</code></td><td>Lister les appareils</td><td rowspan="5">devices.py</td></tr>
+    <tr><td>POST</td><td><code>/api/v1/devices</code></td><td>Créer (201)</td></tr>
+    <tr><td>GET</td><td><code>/api/v1/devices/{id}</code></td><td>Détail (404 si inconnu)</td></tr>
+    <tr><td>PUT</td><td><code>/api/v1/devices/{id}</code></td><td>Modifier</td></tr>
+    <tr><td>DELETE</td><td><code>/api/v1/devices/{id}</code></td><td>Supprimer (204, en cascade)</td></tr>
+    <tr><td>POST</td><td><code>/api/v1/ingest/http/{id}</code></td><td>Recevoir des mesures HTTP</td><td>ingestion.py</td></tr>
+    <tr><td>GET</td><td><code>/api/v1/measurements?device_id=&amp;metric=&amp;start=&amp;end=&amp;limit=&amp;offset=</code></td><td>Chercher des mesures</td><td rowspan="2">measurements.py</td></tr>
+    <tr><td>GET</td><td><code>/api/v1/measurements/latest?limit=</code></td><td>Dernières mesures</td></tr>
+    <tr><td>POST</td><td><code>/api/v1/alert-rules</code></td><td>Créer une règle</td><td rowspan="6">alerts.py</td></tr>
+    <tr><td>GET</td><td><code>/api/v1/alert-rules?device_id=</code></td><td>Lister les règles</td></tr>
+    <tr><td>PUT</td><td><code>/api/v1/alert-rules/{id}</code></td><td>Modifier / activer / désactiver</td></tr>
+    <tr><td>DELETE</td><td><code>/api/v1/alert-rules/{id}</code></td><td>Supprimer</td></tr>
+    <tr><td>GET</td><td><code>/api/v1/alerts?status=&amp;device_id=</code></td><td>Lister les alertes</td></tr>
+    <tr><td>PATCH</td><td><code>/api/v1/alerts/{id}/resolve</code></td><td>Résoudre une alerte</td></tr>
+    <tr><td>GET</td><td><code>/api/v1/dashboard/summary</code></td><td>Statistiques du dashboard</td><td>dashboard.py</td></tr>
+  </table>
+  <p><b>Hors API REST :</b> MQTT → topic <code>iot/devices/{id}/telemetry</code> (ou topic personnalisé) sur le broker <code>127.0.0.1:1883</code> ; CoAP → <code>coap://127.0.0.1:5683/iot/devices/{id}/telemetry</code>.</p>
+</section>
+
+<section class="card" id="trouble">
+  <h3>Problèmes fréquents</h3>
+  <table>
+    <tr><th>Problème</th><th>Solution</th></tr>
+    <tr><td>« L'exécution de scripts est désactivée » à l'activation du venv</td><td><code>Set-ExecutionPolicy -Scope Process -ExecutionPolicy Bypass</code></td></tr>
+    <tr><td><code>ModuleNotFoundError: No module named 'fastapi'</code></td><td>Le venv n'est pas activé, ou l'installation n'a pas été faite (étape 2).</td></tr>
+    <tr><td><code>ModuleNotFoundError: No module named 'backend'</code></td><td>La commande n'est pas lancée depuis la racine du projet : <code>cd</code> dans le dossier du projet.</td></tr>
+    <tr><td>Imports soulignés en rouge dans VS Code</td><td>Choisir l'interpréteur <code>.venv</code> (étape 5).</td></tr>
+    <tr><td>Badge « MQTT déconnecté »</td><td>Docker Desktop lancé ? <code>docker start pfa-mosquitto</code>. Reconnexion automatique (jusqu'à ~1 min).</td></tr>
+    <tr><td>Port 8000 déjà utilisé</td><td>Fermer l'autre uvicorn, ou <code>--port 8001</code>.</td></tr>
+    <tr><td>Erreur CoAP au démarrage (port 5683)</td><td>Un autre backend tourne déjà ; le fermer.</td></tr>
+    <tr><td>Simulateur MQTT sans effet</td><td>Le topic doit être exactement celui d'un appareil MQTT <b>actif</b> (voir page Appareils + logs du backend).</td></tr>
+    <tr><td>Pages sans style ni graphique</td><td>Pas d'internet (Bootstrap/Chart.js sont en ligne).</td></tr>
+    <tr><td>Erreur après modification de <code>models.py</code></td><td>Supprimer <code>data\iot_platform.db</code> (backend arrêté).</td></tr>
+  </table>
+</section>
+
+</main>
+</div>
+
+<script>
+// Bouton "Copier" sur chaque bloc de commande
+for (const c of document.querySelectorAll(".cmd")) {
+  const b = document.createElement("button");
+  b.textContent = "Copier";
+  b.addEventListener("click", async () => {
+    const text = [...c.childNodes].filter(n => n.nodeType === Node.TEXT_NODE).map(n => n.textContent).join("").trim();
+    try { await navigator.clipboard.writeText(text); b.textContent = "Copié ✓"; }
+    catch { b.textContent = "Sélectionnez le texte"; }
+    setTimeout(() => b.textContent = "Copier", 1500);
+  });
+  c.appendChild(b);
+}
+// Lien du menu en surbrillance selon la section visible
+const secs = [...document.querySelectorAll("section.card, .file[id]")];
+const links = [...document.querySelectorAll("nav a")];
+const obs = new IntersectionObserver(es => {
+  for (const e of es) if (e.isIntersecting)
+    links.forEach(a => a.classList.toggle("active", a.getAttribute("href") === "#" + e.target.id));
+}, { rootMargin: "-15% 0px -75% 0px" });
+secs.forEach(s => obs.observe(s));
+// Recherche : masque les fiches et sections qui ne contiennent pas le texte
+document.getElementById("q").addEventListener("input", e => {
+  const q = e.target.value.trim().toLowerCase();
+  for (const s of document.querySelectorAll("section.card")) {
+    const files = [...s.querySelectorAll(".file")];
+    if (q && files.length) {
+      let any = false;
+      for (const f of files) { const hit = f.textContent.toLowerCase().includes(q); f.classList.toggle("hide", !hit); any = any || hit; }
+      s.classList.toggle("hide", !any && !s.querySelector("h3").textContent.toLowerCase().includes(q));
+    } else {
+      files.forEach(f => f.classList.remove("hide"));
+      s.classList.toggle("hide", !!q && !s.textContent.toLowerCase().includes(q));
+    }
+  }
+  document.querySelectorAll("h2.part").forEach(h => h.classList.toggle("hide", !!q));
+});
+</script>
+</body>
+</html>

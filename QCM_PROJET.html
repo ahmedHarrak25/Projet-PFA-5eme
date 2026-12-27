@@ -1,0 +1,541 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>QCM du projet — Plateforme IoT multiprotocole</title>
+<style>
+  :root { color-scheme: light; --ink:#17212b; --muted:#5b6875; --line:#d5dce3; --bg:#f3f5f7; --card:#fff; --accent:#0b5c6b; --accent-soft:#e3f0f2; --ok:#1b7a43; --ok-soft:#e5f4ea; --ko:#b3261e; --ko-soft:#fbe9e7; }
+  * { box-sizing:border-box; }
+  body { margin:0; background:var(--bg); color:var(--ink); font:16px/1.55 "Segoe UI",system-ui,Arial,sans-serif; }
+  main { max-width:820px; margin:0 auto; padding:32px 16px 80px; }
+  h1 { font-size:1.75rem; line-height:1.2; margin:0 0 8px; text-wrap:balance; }
+  h2 { font-size:1.25rem; line-height:1.4; margin:0 0 16px; }
+  h3 { font-size:1rem; margin:24px 0 8px; }
+  p { margin:0 0 12px; }
+  .muted { color:var(--muted); font-size:.92rem; }
+  .card { background:var(--card); border:1px solid var(--line); border-radius:10px; padding:24px; margin:16px 0; }
+  code { background:#edf1f4; border-radius:4px; padding:1px 5px; font:.88em Consolas,monospace; overflow-wrap:anywhere; }
+  a { color:var(--accent); }
+  button { font:inherit; font-weight:600; border:1px solid var(--accent); background:var(--card); color:var(--accent); border-radius:8px; padding:10px 18px; cursor:pointer; }
+  button:hover:not(:disabled) { background:var(--accent-soft); }
+  button.primary { background:var(--accent); color:#fff; }
+  button.primary:hover:not(:disabled) { background:#084853; }
+  button:disabled { opacity:.45; cursor:not-allowed; }
+  :focus-visible { outline:3px solid #e39b2d; outline-offset:2px; }
+  fieldset { border:0; padding:0; margin:0 0 20px; min-width:0; }
+  legend { font-weight:600; padding:0; margin-bottom:8px; }
+  .options { display:grid; grid-template-columns:repeat(auto-fit,minmax(230px,1fr)); gap:8px; }
+  .options label { display:flex; gap:10px; align-items:flex-start; border:1px solid var(--line); border-radius:8px; padding:10px 12px; cursor:pointer; }
+  .options label:has(input:checked) { border-color:var(--accent); background:var(--accent-soft); }
+  .options small { display:block; color:var(--muted); }
+  input[type=radio], input[type=checkbox] { accent-color:var(--accent); width:18px; height:18px; margin:3px 0 0; flex:none; }
+  .row { display:flex; flex-wrap:wrap; gap:10px; align-items:center; }
+  .between { justify-content:space-between; }
+  .bar { height:8px; border-radius:4px; background:#dde3e8; overflow:hidden; margin:8px 0 0; }
+  .bar i { display:block; height:100%; background:var(--accent); }
+  .choices { display:grid; gap:10px; }
+  .choices label { display:flex; gap:12px; align-items:flex-start; border:1px solid var(--line); border-radius:8px; padding:12px 14px; cursor:pointer; min-width:0; }
+  .choices label > span { min-width:0; flex:1; }
+  .choices label:hover { border-color:var(--accent); }
+  .choices:not(.locked) label:has(input:checked) { border-color:var(--accent); background:var(--accent-soft); }
+  .choices.locked label { cursor:default; }
+  .choices.locked label.good { border-color:var(--ok); background:var(--ok-soft); }
+  .choices.locked label.bad { border-color:var(--ko); background:var(--ko-soft); }
+  .mark { font-weight:700; font-size:.85rem; white-space:nowrap; }
+  .good .mark { color:var(--ok); } .bad .mark { color:var(--ko); }
+  .feedback { margin-top:16px; padding:14px 16px; border-radius:8px; }
+  .feedback.ok { background:var(--ok-soft); } .feedback.ko { background:var(--ko-soft); }
+  .feedback p:last-child { margin:0; }
+  .score { font-size:2.6rem; font-weight:700; line-height:1.1; font-variant-numeric:tabular-nums; }
+  .theme { display:grid; grid-template-columns:minmax(0,1fr) auto; gap:0 12px; margin:12px 0; }
+  .theme .bar { grid-column:1/-1; margin-top:4px; }
+  .num { font-variant-numeric:tabular-nums; }
+  .review { border-top:1px solid var(--line); padding:16px 0; }
+  .review ul { margin:6px 0; padding-left:20px; }
+  [hidden] { display:none !important; }
+  @media (max-width:560px) { .card { padding:18px 16px; } .choices label { flex-wrap:wrap; } }
+  @media print { button { display:none; } .card { border:0; padding:0; } }
+</style>
+</head>
+<body>
+<main>
+
+<section id="home">
+  <h1>QCM : avez-vous compris le projet ?</h1>
+  <p>Plateforme IoT générique, multiprotocole et configurable. <span id="total"></span> questions, du sujet jusqu'au lancement. Chaque réponse est expliquée, avec le fichier à relire.</p>
+  <p class="muted" id="best"></p>
+  <form id="setup" class="card">
+    <fieldset>
+      <legend>Mode</legend>
+      <div class="options">
+        <label><input type="radio" name="mode" value="train" checked><span>Entraînement<small>La correction s'affiche après chaque question.</small></span></label>
+        <label><input type="radio" name="mode" value="exam"><span>Examen<small>Chronomètre, correction à la fin seulement.</small></span></label>
+      </div>
+    </fieldset>
+    <fieldset>
+      <legend>Nombre de questions</legend>
+      <div class="options">
+        <label><input type="radio" name="count" value="10"><span>10 questions</span></label>
+        <label><input type="radio" name="count" value="20" checked><span>20 questions</span></label>
+        <label><input type="radio" name="count" value="0"><span>Toutes les questions</span></label>
+      </div>
+    </fieldset>
+    <fieldset>
+      <legend>Thèmes</legend>
+      <div class="options" id="themes"></div>
+      <p class="row" style="margin-top:10px"><button type="button" id="all">Tout cocher</button><button type="button" id="none">Tout décocher</button></p>
+    </fieldset>
+    <button class="primary" id="start">Commencer</button>
+    <p class="muted" id="setup-msg" role="status" style="margin:10px 0 0"></p>
+  </form>
+</section>
+
+<section id="quiz" hidden>
+  <div class="row between">
+    <span class="num" id="pos"></span>
+    <span class="num muted" id="info"></span>
+  </div>
+  <div class="bar"><i id="progress"></i></div>
+  <form id="qform" class="card">
+    <p class="muted" id="qtheme"></p>
+    <h2 id="qtext" tabindex="-1"></h2>
+    <div class="choices" id="choices" role="group" aria-labelledby="qtext"></div>
+    <div id="feedback" role="status"></div>
+    <div class="row between" style="margin-top:20px">
+      <button type="button" id="quit">Terminer maintenant</button>
+      <button class="primary" id="next"></button>
+    </div>
+  </form>
+  <p class="muted">Clavier : touches 1 à 5 pour choisir, Entrée pour valider.</p>
+</section>
+
+<section id="result" hidden>
+  <h1 tabindex="-1" id="rtitle">Résultat</h1>
+  <div class="card">
+    <div class="score" id="score"></div>
+    <p id="verdict"></p>
+    <h3>Score par thème</h3>
+    <div id="bythemes"></div>
+    <div class="row" style="margin-top:20px">
+      <button class="primary" id="retry">Refaire mes erreurs</button>
+      <button id="restart">Nouveau QCM</button>
+    </div>
+  </div>
+  <div class="card" id="reviewcard">
+    <h2>Questions à revoir</h2>
+    <div id="review"></div>
+  </div>
+</section>
+
+</main>
+<script>
+"use strict";
+/* ---------------------------------------------------------------------------
+   Les thèmes. "guide" = étape à relire dans GUIDE_PROJET.html
+--------------------------------------------------------------------------- */
+const THEMES = {
+  sujet:   { name: "Sujet et besoin",              guide: "a1"  },
+  proto:   { name: "Notions IoT",                  guide: "a2"  },
+  archi:   { name: "Architecture et démarrage",    guide: "a3"  },
+  bdd:     { name: "Base de données",              guide: "a5"  },
+  norm:    { name: "Normalisation des mesures",    guide: "a6"  },
+  http:    { name: "Chemin HTTP",                  guide: "a7"  },
+  mqtt:    { name: "Chemin MQTT",                  guide: "a8"  },
+  coap:    { name: "Chemin CoAP",                  guide: "a9"  },
+  alert:   { name: "Alertes",                      guide: "a10" },
+  front:   { name: "API de lecture et frontend",   guide: "a11" },
+  run:     { name: "Lancement et dépannage",       guide: "b5"  },
+  jury:    { name: "Limites et soutenance",        guide: "a13" }
+};
+const S = "backend/app/services/", R = "backend/app/api/routes/";
+
+/* ---------------------------------------------------------------------------
+   Les questions. t = thème, q = question, ok = bonne(s) réponse(s),
+   no = mauvaises réponses, e = explication, f = fichier à relire.
+   Plusieurs éléments dans "ok" = question à réponses multiples.
+   Les réponses sont mélangées à l'affichage. `texte` = affiché comme du code.
+--------------------------------------------------------------------------- */
+const QUESTIONS = [
+  // --- Sujet ---
+  { t:"sujet", q:"Quel problème le projet résout-il ?",
+    ok:["Des appareils utilisent des protocoles et des formats différents"],
+    no:["Les capteurs du marché consomment trop d'énergie","Les bases de données SQL sont trop lentes pour stocker des mesures IoT","Les navigateurs ne savent pas afficher de graphiques"],
+    e:"Sans couche commune, il faudrait une intégration spécifique par capteur. La plateforme unifie la réception, le stockage, les alertes et l'affichage.", f:"README.md" },
+  { t:"sujet", q:"Que signifie « générique » dans ce projet ?",
+    ok:["Un nouveau type de capteur s'ajoute sans écrire de code"],
+    no:["Le code fonctionne avec n'importe quel langage","Tous les appareils doivent mesurer exactement la même grandeur","L'interface est traduite en plusieurs langues"],
+    e:"Une métrique est un texte libre et sa valeur un nombre. Un capteur de pression ou de pollution passe par le même code qu'un capteur de température.", f:S+"measurement_service.py" },
+  { t:"sujet", q:"Que peut-on configurer sans modifier le code ? (plusieurs réponses)",
+    ok:["Le protocole d'un appareil","Le topic MQTT d'un appareil","Le seuil d'une règle d'alerte"],
+    no:["La liste des opérateurs d'alerte disponibles"],
+    e:"Appareils et règles sont enregistrés en base et modifiables dans l'interface. Les opérateurs (gt, gte, lt, lte) sont écrits dans le code.", f:"backend/app/schemas/alert.py" },
+  { t:"sujet", q:"Pourquoi peut-on dire que le projet est réellement « multiprotocole » ?",
+    ok:["Trois vrais points d'entrée alimentent le même traitement"],
+    no:["Le formulaire propose une liste de trois protocoles","Les messages MQTT et CoAP sont convertis en requêtes HTTP","Chaque protocole possède sa propre base de données"],
+    e:"Un client MQTT, une route HTTP et un serveur CoAP reçoivent vraiment les messages, puis appellent tous `ingest_measurements()`.", f:S+"measurement_service.py" },
+
+  // --- Notions IoT ---
+  { t:"proto", q:"Quel est le rôle du broker en MQTT ?",
+    ok:["Recevoir les messages publiés et les distribuer aux abonnés"],
+    no:["Enregistrer les mesures dans la base SQLite","Convertir chaque message MQTT en requête HTTP pour le backend","Vérifier les seuils et créer les alertes"],
+    e:"Le capteur et le backend ne se parlent pas directement : tout passe par le broker, ici Mosquitto.", f:"mosquitto-docker/mosquitto.conf" },
+  { t:"proto", q:"Quels topics sont couverts par `iot/devices/+/telemetry` ? (plusieurs réponses)",
+    ok:["`iot/devices/1/telemetry`","`iot/devices/abc/telemetry`"],
+    no:["`iot/devices/1/2/telemetry`","`usine/ligne1/temp`"],
+    e:"Le joker `+` remplace exactement un niveau, quel que soit son contenu. Il ne couvre ni deux niveaux, ni une autre racine.", f:S+"mqtt_manager.py" },
+  { t:"proto", q:"Sur quel protocole de transport CoAP s'appuie-t-il ici ?",
+    ok:["UDP, sur le port 5683"],
+    no:["TCP, sur le port 1883","TCP, sur le port 8000","UDP, sur le port 1883"],
+    e:"CoAP ressemble à HTTP mais utilise UDP, plus léger. 1883 est le port de MQTT et 8000 celui du backend web.", f:S+"coap_server.py" },
+  { t:"proto", q:"Avec quel protocole l'appareil ne reçoit-il pas de code d'erreur du backend ?",
+    ok:["MQTT"], no:["HTTP","CoAP","Aucun : les trois en renvoient un"],
+    e:"En MQTT, l'appareil parle au broker et non au backend. Si le message est refusé, le backend l'écrit seulement dans ses logs.", f:S+"mqtt_manager.py" },
+  { t:"proto", q:"Qu'est-ce que le « payload » ?",
+    ok:["Le contenu du message envoyé par l'appareil"],
+    no:["L'adresse à laquelle le message est envoyé","Le délai entre deux envois de mesures","Le numéro de l'appareil dans la base"],
+    e:"Ici, c'est du JSON, par exemple `{\"temperature\": 25.4}`.", f:"simulators/mqtt_device.py" },
+
+  // --- Architecture ---
+  { t:"archi", q:"Dans quel ordre une mesure traverse-t-elle le système ?",
+    ok:["Point d'entrée → adaptateur → normalisation → enregistrement → alertes"],
+    no:["Adaptateur → point d'entrée → alertes → normalisation → enregistrement","Point d'entrée → alertes → adaptateur → enregistrement → normalisation","Point d'entrée → enregistrement → adaptateur → normalisation → alertes"],
+    e:"L'alerte est évaluée après l'enregistrement car elle doit pointer vers l'identifiant de la mesure.", f:S+"measurement_service.py" },
+  { t:"archi", q:"Quel est le rôle d'un adaptateur ?",
+    ok:["Transformer le message brut en dictionnaire Python"],
+    no:["Enregistrer la mesure dans la base de données","Choisir quel protocole l'appareil doit utiliser pour envoyer","Comparer la valeur reçue au seuil d'alerte"],
+    e:"Il ne stocke rien et ne connaît pas les alertes. C'est ce qui permet d'ajouter un protocole sans toucher au reste.", f:"backend/app/adapters/base.py" },
+  { t:"archi", q:"Pour ajouter un 4e protocole, que faut-il créer ? (plusieurs réponses)",
+    ok:["Un nouvel adaptateur","Un nouveau point d'entrée qui appelle `ingest_measurements()`"],
+    no:["Un nouveau moteur d'alertes","Une nouvelle table de mesures"],
+    e:"Il faut aussi un champ de configuration sur l'appareil. La normalisation, le stockage et les alertes sont communs et ne changent pas.", f:"backend/app/adapters/base.py" },
+  { t:"archi", q:"Dans quel ordre le backend démarre-t-il ?",
+    ok:["Tables → appareils de démo → MQTT → CoAP"],
+    no:["MQTT → CoAP → tables → appareils de démo","Appareils de démo → tables → CoAP → MQTT","CoAP → tables → MQTT → appareils de démo"],
+    e:"C'est la fonction `lifespan()`. Les tables doivent exister avant de recevoir des messages. L'arrêt se fait dans l'ordre inverse.", f:"backend/app/main.py" },
+  { t:"archi", q:"Que se passe-t-il au démarrage si le broker MQTT est éteint ?",
+    ok:["Le backend démarre et MQTT se connectera plus tard"],
+    no:["Le backend s'arrête avec une erreur de connexion","Le backend attend le broker avant d'ouvrir l'interface","Les messages MQTT sont reçus par la route HTTP"],
+    e:"`connect_async()` n'attend pas de réponse, et paho retente seul la connexion. HTTP et CoAP fonctionnent normalement.", f:S+"mqtt_manager.py" },
+
+  // --- Base de données ---
+  { t:"bdd", q:"Quelles sont les 4 tables du projet ?",
+    ok:["`devices`, `measurements`, `alert_rules`, `alerts`"],
+    no:["`users`, `devices`, `measurements`, `alerts`","`devices`, `protocols`, `measurements`, `alerts`","`devices`, `topics`, `alert_rules`, `alerts`"],
+    e:"Il n'y a pas de table d'utilisateurs (pas d'authentification), et le protocole est un simple champ de l'appareil.", f:"backend/app/db/models.py" },
+  { t:"bdd", q:"Que devient l'historique quand on supprime un appareil ?",
+    ok:["Ses mesures, règles et alertes sont supprimées avec lui"],
+    no:["Ses mesures restent, seules ses règles disparaissent","La suppression est refusée tant qu'il possède des mesures","Tout est conservé et l'appareil devient inactif"],
+    e:"C'est la suppression en cascade (`cascade=\"all, delete-orphan\"`). Pour garder l'historique, il faut désactiver l'appareil.", f:"backend/app/db/models.py" },
+  { t:"bdd", q:"Quelle est la différence entre `measured_at` et `received_at` ?",
+    ok:["Le moment de la mesure, et le moment de sa réception par le serveur"],
+    no:["L'heure locale indiquée par le capteur, et l'heure UTC du même instant","La date de création de l'appareil, et celle de la mesure","Le moment de l'alerte, et le moment de sa résolution"],
+    e:"`measured_at` vient du `timestamp` du message s'il existe. `received_at` est toujours fixé par le serveur.", f:"backend/app/db/models.py" },
+  { t:"bdd", q:"Pourquoi une alerte copie-t-elle la valeur et le seuil ?",
+    ok:["Pour garder la situation exacte, même si la règle change ensuite"],
+    no:["Parce que SQLite ne sait pas relier une alerte à la règle qui l'a créée","Pour éviter de créer deux alertes pour la même règle","Pour pouvoir recalculer la mesure si elle est invalide"],
+    e:"C'est une photo du moment du déclenchement. Modifier le seuil plus tard ne réécrit pas l'histoire.", f:"backend/app/db/models.py" },
+  { t:"bdd", q:"Comment les dates sont-elles gérées ?",
+    ok:["Stockées en UTC, puis affichées en heure locale par le navigateur"],
+    no:["Stockées en heure locale, puis converties en UTC par le navigateur","Stockées avec le fuseau de chaque capteur, sans conversion","Stockées en texte libre, exactement comme l'appareil les envoie"],
+    e:"SQLite ne mémorise pas le fuseau. Le type `DateTime` du projet convertit à l'écriture et rattache UTC à la lecture.", f:"backend/app/db/models.py" },
+
+  // --- Normalisation ---
+  { t:"norm", q:"Combien de mesures sont créées par `{\"temperature\": 25, \"humidity\": 60, \"timestamp\": \"2026-12-09T14:30:00Z\"}` ?",
+    ok:["2"], no:["1","3","0, car le format est invalide"],
+    e:"`timestamp` est une clé réservée : elle donne la date, pas une mesure. Les deux autres clés numériques deviennent des mesures.", f:S+"measurement_service.py" },
+  { t:"norm", q:"Quels messages sont acceptés ? (plusieurs réponses)",
+    ok:["`{\"pm25\": 12}`","`{\"metric\": \"co2\", \"value\": 600}`","`{\"measurements\": [{\"metric\": \"co2\", \"value\": 600}]}`"],
+    no:["`{\"temperature\": \"chaud\"}`"],
+    e:"Ce sont les 3 formats acceptés : plat, unique et liste. Le dernier message ne contient aucune mesure numérique, il est donc refusé.", f:S+"measurement_service.py" },
+  { t:"norm", q:"L'appareil envoie `{\"temperature\": 25, \"etat\": \"ok\"}`. Que se passe-t-il ?",
+    ok:["La température est enregistrée et `etat` est ignoré"],
+    no:["Tout le message est rejeté à cause de `etat`","Deux mesures sont enregistrées, dont une sans valeur","`etat` est enregistré comme unité de la température"],
+    e:"Dans le format plat, un champ texte inconnu est ignoré. Le message n'est refusé que s'il ne reste aucune mesure valide.", f:S+"measurement_service.py" },
+  { t:"norm", q:"Dans le format « liste », une mesure sur trois a une valeur invalide. Que se passe-t-il ?",
+    ok:["Rien n'est enregistré"],
+    no:["Les deux mesures valides sont enregistrées","Les trois sont enregistrées, la mauvaise valant 0","Seules celles placées avant l'erreur sont enregistrées"],
+    e:"Tout le message est normalisé avant le premier enregistrement. Une erreur dans la liste rejette donc l'ensemble.", f:S+"measurement_service.py" },
+  { t:"norm", q:"Pourquoi n'y a-t-il qu'un seul `commit` à la fin de l'ingestion ?",
+    ok:["Pour enregistrer mesures et alertes ensemble, ou rien du tout"],
+    no:["Parce que SQLite n'autorise qu'un seul commit par connexion ouverte","Pour que les alertes soient évaluées avant les mesures","Parce que chaque protocole effectue déjà son propre commit"],
+    e:"`flush()` envoie chaque mesure à la base pour obtenir son identifiant, mais seul `commit()` valide définitivement.", f:S+"measurement_service.py" },
+
+  // --- HTTP ---
+  { t:"http", q:"Quelle requête un capteur HTTP doit-il envoyer ?",
+    ok:["`POST /api/v1/ingest/http/{id}`"],
+    no:["`GET /api/v1/measurements/{id}`","`POST /api/v1/measurements`","`PUT /api/v1/devices/{id}`"],
+    e:"L'identifiant dans l'adresse indique quel appareil envoie, et le corps JSON contient les mesures.", f:R+"ingestion.py" },
+  { t:"http", q:"Quel code HTTP est renvoyé si l'appareil est désactivé ?",
+    ok:["400"], no:["404","422","200"],
+    e:"404 signifie appareil inconnu et 422 contenu invalide. Un appareil inactif, ou d'un autre protocole, donne 400.", f:R+"ingestion.py" },
+  { t:"http", q:"Quel code HTTP est renvoyé pour `{\"temperature\": \"chaud\"}` ?",
+    ok:["422"], no:["400","404","500"],
+    e:"Le JSON est correct, mais il ne contient aucune mesure valide : `ValueError` est traduite en 422.", f:R+"ingestion.py" },
+  { t:"http", q:"Un appareil configuré en CoAP envoie ses mesures à l'adresse HTTP. Que se passe-t-il ?",
+    ok:["Elles sont refusées avec le code 400"],
+    no:["Elles sont acceptées et marquées HTTP","Elles sont acceptées et marquées COAP","L'appareil passe automatiquement en HTTP"],
+    e:"`ingest_measurements()` vérifie que le protocole d'arrivée est bien celui configuré pour l'appareil.", f:S+"measurement_service.py" },
+
+  // --- MQTT ---
+  { t:"mqtt", q:"Pourquoi le client MQTT tourne-t-il dans son propre thread ?",
+    ok:["Pour écouter le réseau sans bloquer le serveur web"],
+    no:["Pour que chaque capteur ait sa propre base de données","Parce que FastAPI interdit d'utiliser MQTT directement","Pour chiffrer les messages échangés avec le broker"],
+    e:"`loop_start()` lance ce thread. Il appelle nos fonctions à chaque message et se reconnecte seul.", f:S+"mqtt_manager.py" },
+  { t:"mqtt", q:"D'où venait le bug des mesures MQTT enregistrées deux fois ?",
+    ok:["Le backend était abonné deux fois au même topic"],
+    no:["Le simulateur publiait deux fois chaque message","La base exécutait deux commits pour chaque mesure","Deux appareils utilisaient le même identifiant"],
+    e:"Le topic exact et le joker se recouvraient, donc le broker envoyait deux copies. Les topics déjà couverts par le joker ne sont plus ajoutés.", f:S+"mqtt_manager.py" },
+  { t:"mqtt", q:"On crée un appareil avec le topic `usine/ligne1/temp`, broker connecté. Quand est-il écouté ?",
+    ok:["Immédiatement après la création"],
+    no:["Au prochain redémarrage du backend","Au prochain redémarrage du broker","Jamais, car il ne suit pas le modèle standard"],
+    e:"La route appelle `refresh_subscriptions()` après chaque création, modification ou suppression d'appareil.", f:R+"devices.py" },
+  { t:"mqtt", q:"Comment le backend retrouve-t-il l'appareil d'un message MQTT ?",
+    ok:["Par le topic exact enregistré en base"],
+    no:["Par le numéro lu dans le topic","Par l'adresse IP de l'appareil","Par un champ `device_id` dans le JSON"],
+    e:"Seul le topic configuré compte. Un message arrivé sur l'ancien topic d'un appareil est donc ignoré.", f:S+"device_service.py" },
+  { t:"mqtt", q:"Un message MQTT contient un JSON illisible. Que fait le backend ?",
+    ok:["Il note l'erreur dans les logs et continue"],
+    no:["Il s'arrête pour protéger la base de données","Il renvoie un code 422 à l'appareil","Il enregistre une mesure avec la valeur 0"],
+    e:"L'erreur est interceptée dans `_on_message()`, avec un `rollback`. Un mauvais message ne doit jamais arrêter la plateforme.", f:S+"mqtt_manager.py" },
+
+  // --- CoAP ---
+  { t:"coap", q:"Qui joue le rôle de serveur CoAP ?",
+    ok:["Le backend lui-même"], no:["Le broker Mosquitto","Un conteneur Docker séparé","Le navigateur web"],
+    e:"Le serveur aiocoap démarre avec l'application. Seul MQTT a besoin d'un programme externe.", f:S+"coap_server.py" },
+  { t:"coap", q:"Quel code CoAP confirme que les mesures sont enregistrées ?",
+    ok:["2.01"], no:["2.00","4.04","5.00"],
+    e:"`2.01 Created`. Les codes 4.xx signalent une erreur de l'appareil, et 5.00 une erreur interne du serveur.", f:S+"coap_server.py" },
+  { t:"coap", q:"Associez : appareil CoAP inconnu, puis appareil CoAP désactivé.",
+    ok:["4.04, puis 4.03"], no:["4.03, puis 4.04","4.00, puis 4.04","4.04, puis 5.00"],
+    e:"4.04 signifie introuvable et 4.03 interdit. Un contenu invalide donne 4.00.", f:S+"coap_server.py" },
+  { t:"coap", q:"Pourquoi utiliser `asyncio.to_thread()` dans le serveur CoAP ?",
+    ok:["L'accès à la base est bloquant et gèlerait le serveur"],
+    no:["UDP impose d'ouvrir un thread pour chaque message","SQLite n'accepte que les requêtes venant d'un autre thread","Cela garantit que les messages arrivent dans l'ordre"],
+    e:"Le serveur CoAP est asynchrone mais SQLAlchemy est ici synchrone. Le travail en base est donc confié à un autre thread.", f:S+"coap_server.py" },
+
+  // --- Alertes ---
+  { t:"alert", q:"Règle : température `gt` 30. Une mesure vaut exactement 30. Que se passe-t-il ?",
+    ok:["Aucune alerte, car 30 n'est pas supérieur à 30"],
+    no:["Une alerte, car le seuil est atteint","Une alerte de sévérité `info`, car l'écart est nul","Une erreur, car la valeur est ambiguë"],
+    e:"`gt` signifie strictement supérieur. Pour inclure la valeur 30, il faut `gte`.", f:S+"alert_service.py" },
+  { t:"alert", q:"Règle : température > 30. Mesures reçues dans l'ordre : 35, 36, 37. Combien d'alertes ?",
+    ok:["1"], no:["3","2","0"],
+    e:"C'est l'anti-doublon : tant qu'une alerte est active pour cette règle, on n'en crée pas d'autre.", f:S+"alert_service.py" },
+  { t:"alert", q:"Même règle (> 30). Mesures : 35, 28, 36. Combien d'alertes au total, et dans quel état ?",
+    ok:["2 : une résolue et une active"],
+    no:["1 : toujours active","2 : toutes les deux actives","3 : une par mesure reçue"],
+    e:"35 crée une alerte, 28 la résout automatiquement, puis 36 en crée une nouvelle.", f:S+"alert_service.py" },
+  { t:"alert", q:"Que se passe-t-il quand on désactive une règle dont l'alerte est active ?",
+    ok:["Son alerte est résolue"],
+    no:["Son alerte est supprimée de la base","Son alerte reste active jusqu'à la prochaine mesure","La désactivation est refusée"],
+    e:"Une règle inactive n'est plus évaluée : sans cette étape, son alerte ne pourrait plus se résoudre seule.", f:R+"alerts.py" },
+  { t:"alert", q:"Pourquoi les alertes fonctionnent-elles pareil avec les 3 protocoles ?",
+    ok:["Elles sont évaluées dans le service commun d'ingestion"],
+    no:["Chaque adaptateur contient une copie du moteur d'alertes","Le navigateur compare les mesures aux seuils","Le broker Mosquitto vérifie les règles à chaque message"],
+    e:"`evaluate_measurement()` reçoit une mesure déjà normalisée. Elle n'utilise pas le protocole d'origine.", f:S+"alert_service.py" },
+
+  // --- API et frontend ---
+  { t:"front", q:"Comment lance-t-on le frontend ?",
+    ok:["Il n'y a rien à lancer : le backend sert les pages"],
+    no:["Avec `npm install` puis `npm start`","Avec l'extension Live Server de VS Code, sur le port 5500","En double-cliquant sur `index.html`"],
+    e:"FastAPI sert le dossier `frontend/` sous `/ui`. Les pages appellent l'API à la même adresse : par double-clic ou Live Server, elles ne la trouveraient pas.", f:"backend/app/main.py" },
+  { t:"front", q:"Où tester toutes les routes de l'API sans écrire de code ?",
+    ok:["`http://127.0.0.1:8000/docs`"], no:["`http://127.0.0.1:8000/health`","`http://127.0.0.1:1883/docs`","`http://127.0.0.1:8000/ui/api.html`"],
+    e:"FastAPI génère cette page (Swagger) automatiquement. `/health` donne seulement l'état de l'API, de MQTT et de CoAP.", f:"backend/app/main.py" },
+  { t:"front", q:"À quoi sert la fonction `esc()` de `api.js` ?",
+    ok:["Afficher un texte sans qu'il soit exécuté comme du HTML"],
+    no:["Fermer la fenêtre ouverte quand on appuie sur la touche Échap","Convertir une date UTC en heure locale","Chiffrer les données envoyées à l'API"],
+    e:"Un nom d'appareil contenant du HTML s'affiche alors comme du simple texte. C'est une protection contre l'injection (XSS).", f:"frontend/js/api.js" },
+  { t:"front", q:"Comment les nouvelles mesures apparaissent-elles sans recharger la page ?",
+    ok:["La page réinterroge l'API toutes les 5 secondes"],
+    no:["Le backend pousse les mesures par WebSocket","Le navigateur est abonné au broker MQTT","La base de données envoie une notification à la page"],
+    e:"`setupAutoRefresh()` répète l'appel. L'actualisation se met en pause quand l'onglet n'est pas visible.", f:"frontend/js/api.js" },
+
+  // --- Lancement ---
+  { t:"run", q:"Quelle commande lance le backend, depuis la racine du projet ?",
+    ok:["`uvicorn backend.app.main:app --reload`"],
+    no:["`python frontend/index.html`","`docker start backend`","`uvicorn frontend.index:app --reload --port 8000`"],
+    e:"`backend.app.main` désigne le fichier `backend/app/main.py`, et `:app` l'objet FastAPI qu'il contient.", f:"backend/app/main.py" },
+  { t:"run", q:"Vous voyez `No module named 'fastapi'`. Quelle est la cause la plus probable ?",
+    ok:["L'environnement virtuel n'est pas activé"],
+    no:["Le broker MQTT est arrêté","Le port 8000 est déjà utilisé par un autre programme","La base de données est vide"],
+    e:"Il faut activer `.venv` dans chaque nouveau terminal, après avoir installé `requirements.txt` une première fois.", f:"requirements.txt" },
+  { t:"run", q:"Docker Desktop est fermé. Qu'est-ce qui fonctionne encore ? (plusieurs réponses)",
+    ok:["L'interface web","La réception des mesures HTTP","La réception des mesures CoAP"],
+    no:["La réception des mesures MQTT"],
+    e:"Docker ne sert qu'au broker Mosquitto. Tout le reste tourne dans le backend Python.", f:"mosquitto-docker/mosquitto.conf" },
+  { t:"run", q:"Comment repartir d'une base vide ?",
+    ok:["Arrêter le backend, supprimer `data/iot_platform.db`, puis relancer"],
+    no:["Arrêter le backend, supprimer le conteneur `pfa-mosquitto`, puis relancer","Supprimer le dossier `.venv`, puis relancer","Supprimer le fichier `.env`, puis relancer"],
+    e:"Au lancement suivant, les tables et les 3 appareils de démonstration sont recréés.", f:"backend/app/db/database.py" },
+
+  // --- Soutenance ---
+  { t:"jury", q:"Quelles sont de vraies limites du prototype ? (plusieurs réponses)",
+    ok:["Aucune authentification","Aucun chiffrement des échanges","Pas de migration automatique de la base"],
+    no:["Les alertes ne marchent qu'avec HTTP"],
+    e:"Il vaut mieux les présenter comme des perspectives. Les alertes, elles, sont communes aux trois protocoles.", f:"CLAUDE.md" },
+  { t:"jury", q:"« Pourquoi SQLite ? » Quelle réponse est la plus juste ?",
+    ok:["Simple et sans serveur : adapté à un prototype local, à remplacer à grande échelle"],
+    no:["C'est la base la plus rapide lorsque des milliers d'appareils écrivent en même temps","C'est la seule base compatible avec FastAPI et avec le protocole MQTT","Elle chiffre automatiquement les données envoyées par les capteurs"],
+    e:"Reconnaître le compromis est plus convaincant que défendre un choix parfait. SQLAlchemy facilite le passage à PostgreSQL.", f:"docs/decisions.md" },
+  { t:"jury", q:"Comment démontrer le mieux le caractère générique devant le jury ?",
+    ok:["Créer un capteur d'un type nouveau et recevoir ses mesures en direct"],
+    no:["Montrer que les trois simulateurs envoient tous une mesure de température","Redémarrer le backend après avoir ajouté un appareil","Ouvrir le fichier `requirements.txt` et lister les bibliothèques"],
+    e:"Un type et une métrique jamais vus, sans code ni redémarrage : la preuve est visible. C'est l'esprit de l'étape B8 du guide.", f:"docs/demo-script.md" },
+  { t:"jury", q:"Comment le projet a-t-il été vérifié ?",
+    ok:["Par des vérifications manuelles documentées"],
+    no:["Par une suite de tests automatisés lancée à chaque commit","Par un déploiement en production","Par des essais avec de vrais capteurs"],
+    e:"Il n'y a pas de tests automatisés dans le dépôt, et les capteurs sont simulés. Il faut le dire clairement si le jury le demande.", f:"docs/manual-checks.md" }
+];
+
+/* ------------------------------- Outils ---------------------------------- */
+const $ = id => document.getElementById(id);
+const KEY = "qcm-pfa-iot-meilleur";
+const shuffle = a => { a = a.slice(); for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
+// Crée un élément ; les morceaux entre `accents graves` deviennent du <code>. Aucun HTML n'est interprété.
+function rich(tag, text, cls) {
+  const el = document.createElement(tag); if (cls) el.className = cls;
+  text.split("`").forEach((part, i) => { if (!part) return; if (i % 2) { const c = document.createElement("code"); c.textContent = part; el.append(c); } else el.append(part); });
+  return el;
+}
+function sourceLine(q) {
+  const p = document.createElement("p"); p.append("À relire : ");
+  const a = document.createElement("a"); a.href = q.f; a.target = "_blank"; a.rel = "noopener"; a.textContent = q.f;
+  const g = document.createElement("a"); g.href = "GUIDE_PROJET.html#" + THEMES[q.t].guide; g.target = "_blank"; g.rel = "noopener"; g.textContent = "guide, étape " + THEMES[q.t].guide.toUpperCase();
+  p.append(a, " · ", g); return p;
+}
+const readBest = () => { try { return JSON.parse(localStorage.getItem(KEY)); } catch { return null; } };
+const saveBest = v => { try { localStorage.setItem(KEY, JSON.stringify(v)); } catch { /* stockage indisponible : sans importance */ } };
+const show = id => { for (const s of ["home", "quiz", "result"]) $(s).hidden = s !== id; window.scrollTo(0, 0); };
+
+/* ------------------------------- Accueil --------------------------------- */
+$("total").textContent = QUESTIONS.length;
+for (const [id, t] of Object.entries(THEMES)) {
+  const l = document.createElement("label"), i = document.createElement("input"), s = document.createElement("span"), n = document.createElement("small");
+  i.type = "checkbox"; i.name = "theme"; i.value = id; i.checked = true;
+  n.textContent = QUESTIONS.filter(q => q.t === id).length + " questions";
+  s.append(t.name, n); l.append(i, s); $("themes").append(l);
+}
+const themeBoxes = [...document.querySelectorAll("input[name=theme]")];
+$("all").onclick = () => themeBoxes.forEach(b => b.checked = true);
+$("none").onclick = () => themeBoxes.forEach(b => b.checked = false);
+function home() {
+  const b = readBest();
+  $("best").textContent = b ? `Votre meilleur score sur le QCM complet : ${b.good}/${b.total}.` : "";
+  $("setup-msg").textContent = ""; show("home");
+}
+
+/* ------------------------------ Déroulement ------------------------------ */
+let run = null, ticking = null;
+function begin(list, mode) {
+  run = { mode, i: 0, start: Date.now(), answered: false,
+    items: list.map(q => ({ q, choices: shuffle([...q.ok.map(x => ({ x, ok: true })), ...q.no.map(x => ({ x, ok: false }))]), picked: [], done: false, good: false })) };
+  clearInterval(ticking);
+  if (mode === "exam") ticking = setInterval(info, 1000);
+  show("quiz"); render();
+}
+$("setup").addEventListener("submit", e => {
+  e.preventDefault();
+  const themes = themeBoxes.filter(b => b.checked).map(b => b.value);
+  if (!themes.length) { $("setup-msg").textContent = "Cochez au moins un thème pour commencer."; return; }
+  const f = new FormData($("setup")), n = Number(f.get("count"));
+  const pool = themes.map(t => shuffle(QUESTIONS.filter(q => q.t === t)));
+  // On pioche un thème après l'autre : un QCM court couvre ainsi un maximum de thèmes.
+  const list = [], order = shuffle(pool);
+  while (order.some(p => p.length)) for (const p of order) if (p.length) list.push(p.pop());
+  begin(shuffle(n ? list.slice(0, n) : list), f.get("mode"));
+});
+function info() {
+  if (!run) return;
+  if (run.mode === "exam") { const s = Math.floor((Date.now() - run.start) / 1000); $("info").textContent = `Temps : ${Math.floor(s / 60)} min ${String(s % 60).padStart(2, "0")} s`; }
+  else { const d = run.items.filter(x => x.done); $("info").textContent = `Bonnes réponses : ${d.filter(x => x.good).length}/${d.length}`; }
+}
+const inputs = () => [...$("choices").querySelectorAll("input")];
+function render() {
+  const it = run.items[run.i], multi = it.q.ok.length > 1; run.answered = false;
+  $("pos").textContent = `Question ${run.i + 1} sur ${run.items.length}`;
+  $("progress").style.width = run.i / run.items.length * 100 + "%";
+  $("qtheme").textContent = THEMES[it.q.t].name;
+  $("qtext").replaceChildren(...rich("span", it.q.q).childNodes);
+  $("choices").className = "choices"; $("feedback").replaceChildren(); $("feedback").className = "";
+  $("choices").replaceChildren(...it.choices.map((c, k) => {
+    const l = document.createElement("label"), i = document.createElement("input");
+    i.type = multi ? "checkbox" : "radio"; i.name = "answer"; i.value = k;
+    l.append(i, rich("span", c.x)); return l;
+  }));
+  $("next").textContent = run.mode === "train" ? "Valider" : (run.i === run.items.length - 1 ? "Voir le résultat" : "Question suivante");
+  $("next").disabled = true; info(); $("qtext").focus({ preventScroll: true }); window.scrollTo(0, 0);
+}
+$("choices").addEventListener("change", () => { $("next").disabled = !inputs().some(i => i.checked); });
+function grade() {
+  const it = run.items[run.i];
+  it.picked = inputs().filter(i => i.checked).map(i => Number(i.value));
+  it.done = true; it.good = it.choices.every((c, k) => c.ok === it.picked.includes(k)); // tout ou rien
+}
+function correct() {
+  const it = run.items[run.i]; run.answered = true; $("choices").classList.add("locked");
+  inputs().forEach((i, k) => {
+    i.disabled = true; const ok = it.choices[k].ok, mine = it.picked.includes(k); if (!ok && !mine) return;
+    i.parentElement.classList.add(ok ? "good" : "bad");
+    const m = document.createElement("span"); m.className = "mark"; m.style.flex = "none";
+    m.textContent = ok ? (mine ? "✓ Correct" : "✓ À cocher") : "✗ Faux"; i.parentElement.append(m);
+  });
+  const head = document.createElement("p"), b = document.createElement("strong"); b.textContent = it.good ? "Bonne réponse." : "Pas tout à fait."; head.append(b);
+  $("feedback").className = "feedback " + (it.good ? "ok" : "ko");
+  $("feedback").replaceChildren(head, rich("p", it.q.e), sourceLine(it.q));
+  $("next").textContent = run.i === run.items.length - 1 ? "Voir le résultat" : "Question suivante"; info(); $("next").focus();
+}
+function advance() { if (++run.i < run.items.length) render(); else finish(); }
+$("qform").addEventListener("submit", e => {
+  e.preventDefault(); if ($("next").disabled) return;
+  if (run.answered) return advance();
+  grade(); if (run.mode === "train") correct(); else advance();
+});
+$("quit").onclick = () => { if (run.items.some(x => x.done)) finish(); else { clearInterval(ticking); run = null; home(); } };
+document.addEventListener("keydown", e => {
+  if ($("quiz").hidden || run?.answered || e.ctrlKey || e.altKey || e.metaKey) return;
+  const el = inputs()[Number(e.key) - 1];
+  if (/^[1-5]$/.test(e.key) && el) { e.preventDefault(); el.click(); }
+  // Entrée valide aussi quand le curseur est sur la question
+  else if (e.key === "Enter" && document.activeElement === $("qtext")) { e.preventDefault(); $("qform").requestSubmit(); }
+});
+
+/* -------------------------------- Résultat ------------------------------- */
+function finish() {
+  clearInterval(ticking);
+  const done = run.items.filter(x => x.done), good = done.filter(x => x.good).length, pct = Math.round(good / done.length * 100);
+  $("score").textContent = `${good} / ${done.length}`;
+  const secs = Math.round((Date.now() - run.start) / 1000);
+  $("verdict").textContent = `${pct} %. ` + (pct >= 85 ? "Vous maîtrisez ces thèmes : vous pouvez les expliquer au jury." : pct >= 60 ? "Bonne base. Relisez les points ci-dessous avant la soutenance." : "Reprenez le guide sur les thèmes les plus faibles, puis refaites vos erreurs.")
+    + (run.mode === "exam" ? ` Temps : ${Math.floor(secs / 60)} min ${String(secs % 60).padStart(2, "0")} s.` : "")
+    + (done.length < run.items.length ? ` QCM arrêté après ${done.length} questions sur ${run.items.length}.` : "");
+  const rows = Object.keys(THEMES).map(t => ({ t, all: done.filter(x => x.q.t === t) })).filter(r => r.all.length)
+    .map(r => ({ ...r, ok: r.all.filter(x => x.good).length })).sort((a, b) => a.ok / a.all.length - b.ok / b.all.length);
+  $("bythemes").replaceChildren(...rows.map(r => {
+    const d = document.createElement("div"); d.className = "theme";
+    const n = document.createElement("span"); n.textContent = THEMES[r.t].name;
+    const s = document.createElement("span"); s.className = "num"; s.textContent = `${r.ok}/${r.all.length}`;
+    const b = document.createElement("div"); b.className = "bar"; const i = document.createElement("i"); i.style.width = r.ok / r.all.length * 100 + "%"; b.append(i);
+    d.append(n, s, b); return d;
+  }));
+  const wrong = done.filter(x => !x.good);
+  $("retry").hidden = $("reviewcard").hidden = !wrong.length;
+  $("review").replaceChildren(...wrong.map(x => {
+    const d = document.createElement("div"); d.className = "review";
+    const list = (title, items) => { const p = document.createElement("div"); p.append(title); const u = document.createElement("ul"); items.forEach(c => u.append(rich("li", c.x))); p.append(u); return p; };
+    const q = rich("p", x.q.q); q.style.fontWeight = "600";
+    d.append(q, list("Votre réponse :", x.picked.map(k => x.choices[k])), list("Bonne réponse :", x.choices.filter(c => c.ok)), rich("p", x.q.e), sourceLine(x.q));
+    return d;
+  }));
+  // Le meilleur score n'est gardé que pour le QCM complet, sinon les scores ne sont pas comparables
+  const best = readBest();
+  if (done.length === QUESTIONS.length && (!best || best.total !== done.length || good > best.good)) saveBest({ good, total: done.length });
+  show("result"); $("rtitle").focus({ preventScroll: true });
+}
+$("retry").onclick = () => begin(shuffle(run.items.filter(x => x.done && !x.good).map(x => x.q)), "train");
+$("restart").onclick = home;
+home();
+</script>
+</body>
+</html>
