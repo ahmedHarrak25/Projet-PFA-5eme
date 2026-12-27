@@ -31,7 +31,7 @@
       <div class="d-flex justify-content-between align-items-center mb-3">
         <div>
           <h1 class="h3 mb-1" id="form-title">Ajouter un appareil</h1>
-          <div class="small-muted">Configuration dynamique selon le protocole (MQTT / HTTP / CoAP)</div>
+          <div class="small-muted">Configuration dynamique selon le protocole (MQTT / HTTP / CoAP / TCP / UDP / WebSocket)</div>
         </div>
         <a href="/ui/devices.html" class="btn btn-outline-secondary">Retour</a>
       </div>
@@ -79,7 +79,7 @@
             <div class="col-12 proto-fields d-none" id="http-fields">
               <label class="form-label">Endpoint HTTP d'ingestion (info)</label>
               <input class="form-control" id="http_endpoint_hint" placeholder="ex: /api/v1/ingest/http/2" />
-              <div class="form-text">L'appareil enverra un POST JSON vers cet endpoint. Laisser vide pour générer automatiquement.</div>
+              <div class="form-text">L'appareil enverra un POST vers cet endpoint. Laisser vide pour générer automatiquement. Adresse complète : <code id="http-example">/api/v1/ingest/http/{id}</code></div>
             </div>
 
             <div class="col-12 proto-fields d-none" id="coap-fields">
@@ -170,4 +170,94 @@ function updateProtocolFields() {
   document.getElementById('http-example').textContent = `${location.origin}/api/v1/ingest/http/${id}`;
   document.getElementById('coap-example').textContent = `coap://127.0.0.1:5683/iot/devices/${id}/telemetry`;
   const wsEx=document.getElementById('ws-example'); if(wsEx) wsEx.textContent = `ws://${location.hostname || '127.0.0.1'}:${location.port || '8000'}/api/v1/ingest/ws/${id}`;
+}
+document.getElementById('protocol').addEventListener('change', updateProtocolFields);
+
+// Lit le champ "Mapping (JSON)" : vide = pas de mapping (JSON historique)
+function readMappingSpec() {
+  const txt = document.getElementById('mapping_spec').value.trim();
+  if (!txt) return null;
+  try { return JSON.parse(txt); }
+  catch (e) { throw new Error('Mapping (JSON) invalide : ' + e.message); }
+}
+
+// Aperçu : décode l'exemple de message avec le format et le mapping saisis,
+// sans rien enregistrer en base (POST /api/v1/message-preview)
+document.getElementById('preview-btn').addEventListener('click', async () => {
+  const out = document.getElementById('preview-result');
+  try {
+    const fmt = document.getElementById('message_format').value;
+    const raw = document.getElementById('sample_payload').value;
+    let sample = raw;
+    if (fmt === 'json') {
+      try { sample = JSON.parse(raw); } catch (e) { throw new Error('Exemple JSON invalide : ' + e.message); }
+    }
+    const body = { message_format: fmt, mapping_spec: readMappingSpec(), sample, protocol: document.getElementById('protocol').value };
+    const res = await apiFetch('/message-preview', { method: 'POST', body: JSON.stringify(body) });
+    out.textContent = JSON.stringify(res, null, 2);
+  } catch (err) {
+    out.textContent = 'Erreur : ' + err.message;
+  }
+});
+
+// En mode modification : pré-remplit le formulaire avec l'appareil existant
+async function loadDevice() {
+  if (!deviceId) { updateProtocolFields(); return; }
+  document.getElementById('form-title').textContent = `Modifier l'appareil #${deviceId}`;
+  const d = await apiFetch(`/devices/${deviceId}`);
+  document.getElementById('name').value = d.name || '';
+  document.getElementById('device_type').value = d.device_type || '';
+  document.getElementById('protocol').value = d.protocol || 'MQTT';
+  document.getElementById('is_active').value = String(!!d.is_active);
+  document.getElementById('description').value = d.description || '';
+  document.getElementById('mqtt_topic').value = d.mqtt_topic || '';
+  document.getElementById('http_endpoint_hint').value = d.http_endpoint_hint || '';
+  document.getElementById('coap_resource').value = d.coap_resource || '';
+  document.getElementById('message_format').value = d.message_format || 'json';
+  document.getElementById('mapping_spec').value = d.mapping_spec ? JSON.stringify(d.mapping_spec, null, 2) : '';
+  updateProtocolFields();
+}
+
+// Envoi du formulaire : POST (création) ou PUT (modification)
+document.getElementById('device-form').addEventListener('submit', async (e) => {
+  e.preventDefault(); // empêche le rechargement de la page
+  const proto = document.getElementById('protocol').value;
+  let mapping;
+  try { mapping = readMappingSpec(); } catch (err) { return showAlert('msg', err.message); }
+  const body = {
+    name: document.getElementById('name').value.trim(),
+    device_type: document.getElementById('device_type').value.trim(),
+    protocol: proto,
+    is_active: document.getElementById('is_active').value === 'true',
+    description: document.getElementById('description').value.trim() || null,
+    mqtt_topic: document.getElementById('mqtt_topic').value.trim() || null,
+    http_endpoint_hint: document.getElementById('http_endpoint_hint').value.trim() || null,
+    coap_resource: document.getElementById('coap_resource').value.trim() || null,
+    message_format: document.getElementById('message_format').value,
+    mapping_spec: mapping,
+  };
+  // première vérification dans le navigateur ; le backend revérifie toujours
+  if (!body.name || !body.device_type) return showAlert('msg', 'Nom et type sont requis.');
+  if (proto === 'MQTT' && !body.mqtt_topic) return showAlert('msg', 'Le topic MQTT est requis.');
+  if (body.message_format !== 'json' && !body.mapping_spec) return showAlert('msg', 'Un mapping est requis pour ce format de message.');
+
+  try {
+    if (deviceId) {
+      await apiFetch(`/devices/${deviceId}`, { method: 'PUT', body: JSON.stringify(body) });
+      showAlert('msg', 'Appareil mis à jour.', 'success');
+    } else {
+      const created = await apiFetch('/devices', { method: 'POST', body: JSON.stringify(body) });
+      showAlert('msg', `Appareil créé (id=${created.id}).`, 'success');
+      setTimeout(() => window.location.href = '/ui/devices.html', 700);
+    }
+  } catch (err) {
+    showAlert('msg', err.message);
+  }
+});
+
+loadHealthBadge();
+loadDevice().catch(e => showAlert('msg', e.message));
+</script>
+</body>
+</html>
 

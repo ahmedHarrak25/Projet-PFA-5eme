@@ -5,6 +5,9 @@ body { background: #f5f7fb; }
 .badge-proto-MQTT { background: #198754; }
 .badge-proto-HTTP { background: #0d6efd; }
 .badge-proto-COAP { background: #6f42c1; }
+.badge-proto-TCP { background: #fd7e14; }
+.badge-proto-UDP { background: #20c997; }
+.badge-proto-WEBSOCKET { background: #d63384; }
 .table td, .table th { vertical-align: middle; }
 .small-muted { color: #6c757d; font-size: .9rem; }
 pre.payload { background: #f8f9fa; padding: .75rem; border-radius: .5rem; }
