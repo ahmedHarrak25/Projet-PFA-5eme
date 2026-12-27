@@ -211,11 +211,9 @@ class MQTTManager:
                 logger.warning("MQTT: appareil #%s désactivé (ignoré)", device.id)
                 return
 
-            # 3) L'adaptateur transforme les octets JSON en dictionnaire Python.
-            payload = self.adapter.parse_message(payload_raw)
-            # 4) Service commun aux 3 protocoles : normalise, valide, enregistre, évalue les alertes.
-            created = measurement_service.ingest_measurements(db, device, payload, protocol="MQTT")
-            logger.info("MQTT: %s mesure(s) enregistrée(s) pour device #%s", len(created), device.id)
+            # 3-4) Decodage selon format/mapping du device (legacy JSON conserve), puis ingestion commune.
+            created = measurement_service.ingest_raw_message(db, device, payload_raw, protocol="MQTT")
+            logger.info("MQTT: %s mesure(s) enregistree(s) pour device #%s", len(created), device.id)
         except Exception as e:
             # Un message invalide ne doit jamais faire planter le backend :
             # on note l'erreur et on annule les écritures en cours (rollback).

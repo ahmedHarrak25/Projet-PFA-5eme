@@ -35,3 +35,31 @@ def list_measurements(
 @router.get("/latest", response_model=list[MeasurementOut])
 def latest_measurements(limit: int = Query(default=20, ge=1, le=200), db: Session = Depends(get_db)):
     return measurement_service.latest_measurements(db, limit=limit)
+
+from pydantic import BaseModel
+
+class SeriesRequestItem(BaseModel):
+    device_id: int
+    metric: str
+    label: str | None = None
+
+class SeriesRequest(BaseModel):
+    series: list[SeriesRequestItem]
+    start: datetime | None = None
+    end: datetime | None = None
+    limit_per_series: int = 200
+
+@router.post('/series')
+def get_series(payload: SeriesRequest, db: Session = Depends(get_db)):
+    out = []
+    for item in payload.series[:20]:
+        rows = measurement_service.list_measurements(db, device_id=item.device_id, metric=item.metric, start=payload.start, end=payload.end, limit=payload.limit_per_series, offset=0)
+        rows = list(reversed(rows))
+        out.append({
+            'device_id': item.device_id,
+            'metric': item.metric,
+            'label': item.label or f"device {item.device_id} / {item.metric}",
+            'unit': rows[-1].unit if rows else None,
+            'points': [{'t': r.measured_at.isoformat(), 'v': r.value, 'unit': r.unit} for r in rows],
+        })
+    return {'series': out}

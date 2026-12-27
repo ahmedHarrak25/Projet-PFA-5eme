@@ -11,6 +11,7 @@ from sqlalchemy import select
 
 from backend.app.db.models import Device
 from backend.app.schemas.device import DeviceCreate, DeviceUpdate
+from backend.app.services.mapping_service import validate_mapping_spec
 
 
 def list_devices(db: Session, protocol: str | None = None, is_active: bool | None = None) -> list[Device]:
@@ -86,6 +87,8 @@ def update_device(db: Session, device: Device, payload: DeviceUpdate) -> Device:
     data = payload.model_dump(exclude_unset=True)  # exclude_unset : uniquement les champs envoyés
     if "protocol" in data and data["protocol"]:
         data["protocol"] = data["protocol"].upper()
+    if "message_format" in data and data["message_format"]:
+        data["message_format"] = str(data["message_format"]).lower().strip()
 
     # On calcule l'état "après modification" pour vérifier la cohérence
     new_protocol = data.get("protocol", device.protocol)
@@ -104,6 +107,21 @@ def update_device(db: Session, device: Device, payload: DeviceUpdate) -> Device:
         data.setdefault("mqtt_topic", None)
     if new_protocol != "COAP":
         data.setdefault("coap_resource", None)
+
+    # Validate merged mapping/format state.
+    new_format = data.get("message_format", getattr(device, "message_format", "json") or "json")
+    if "mapping_spec" in data:
+        new_mapping = data.get("mapping_spec")
+    else:
+        new_mapping = getattr(device, "mapping_spec", None)
+    # If format changed and mapping not provided, drop incompatible mapping unless it's valid.
+    if "message_format" in data and "mapping_spec" not in data:
+        try:
+            validate_mapping_spec(new_format, new_mapping, allow_empty_json=True)
+        except Exception:
+            data["mapping_spec"] = None
+            new_mapping = None
+    data["mapping_spec"] = validate_mapping_spec(new_format, new_mapping, allow_empty_json=True)
 
     # Applique les modifications sur l'objet, puis enregistre
     for k, v in data.items():

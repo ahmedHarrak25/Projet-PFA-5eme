@@ -1,41 +1,63 @@
 # =============================================================================
 # schemas/alert.py — Format JSON des règles d'alerte et des alertes
-# (voir schemas/device.py pour le principe des schémas Pydantic)
 # =============================================================================
 
 from datetime import datetime
-from typing import Literal
-from pydantic import BaseModel, Field
+from typing import Any, Literal
+from pydantic import BaseModel, Field, model_validator
 
 
-# Opérateurs de comparaison acceptés : gt (>), gte (>=), lt (<), lte (<=)
-Operator = Literal["gt", "gte", "lt", "lte"]
-# Niveaux de gravité acceptés
+Operator = Literal["gt", "gte", "lt", "lte", "eq"]
 Severity = Literal["info", "warning", "critical"]
+ConditionMode = Literal["all", "any"]
 
 
-class AlertRuleCreate(BaseModel):
-    """JSON attendu pour créer une règle, ex :
-    {"device_id": 1, "metric": "temperature", "operator": "gt", "threshold": 30}"""
+class AlertCondition(BaseModel):
     device_id: int
     metric: str = Field(..., min_length=1, max_length=80)
     operator: Operator
     threshold: float
+
+
+class AlertRuleCreate(BaseModel):
+    """Accepte ancien format (simple) ou nouveau format (conditions)."""
+    device_id: int | None = None
+    metric: str | None = Field(default=None, min_length=1, max_length=80)
+    operator: Operator | None = None
+    threshold: float | None = None
     severity: Severity = "warning"
     is_active: bool = True
+    condition_mode: ConditionMode = "all"
+    max_age_seconds: int | None = Field(default=None, ge=1)
+    conditions: list[AlertCondition] | None = None
+
+    @model_validator(mode="after")
+    def normalize_conditions(self):
+        if not self.conditions:
+            if self.device_id is None or not self.metric or not self.operator or self.threshold is None:
+                raise ValueError("Fournir soit conditions[], soit device_id/metric/operator/threshold")
+            self.conditions = [AlertCondition(device_id=self.device_id, metric=self.metric, operator=self.operator, threshold=self.threshold)]
+        # keep legacy primary fields from first condition for compatibility
+        first = self.conditions[0]
+        self.device_id = self.device_id or first.device_id
+        self.metric = self.metric or first.metric
+        self.operator = self.operator or first.operator
+        self.threshold = self.threshold if self.threshold is not None else first.threshold
+        return self
 
 
 class AlertRuleUpdate(BaseModel):
-    """Modification partielle d'une règle : tous les champs sont facultatifs."""
     metric: str | None = Field(default=None, min_length=1, max_length=80)
     operator: Operator | None = None
     threshold: float | None = None
     severity: Severity | None = None
     is_active: bool | None = None
+    condition_mode: ConditionMode | None = None
+    max_age_seconds: int | None = Field(default=None, ge=1)
+    conditions: list[AlertCondition] | None = None
 
 
 class AlertRuleOut(BaseModel):
-    """Règle renvoyée par l'API."""
     id: int
     device_id: int
     metric: str
@@ -43,6 +65,9 @@ class AlertRuleOut(BaseModel):
     threshold: float
     severity: str
     is_active: bool
+    condition_mode: str = "all"
+    max_age_seconds: int | None = None
+    conditions: list[dict[str, Any]] | None = None
     created_at: datetime
 
     class Config:
@@ -50,7 +75,6 @@ class AlertRuleOut(BaseModel):
 
 
 class AlertOut(BaseModel):
-    """Alerte renvoyée par l'API."""
     id: int
     device_id: int
     measurement_id: int | None = None
@@ -60,9 +84,13 @@ class AlertOut(BaseModel):
     threshold: float
     severity: str
     message: str
-    status: str  # active ou resolved
+    status: str
     created_at: datetime
     resolved_at: datetime | None = None
+    trigger_snapshot: Any | None = None
+    acknowledged_at: datetime | None = None
+    note: str | None = None
+    resolved_reason: str | None = None
 
     class Config:
         from_attributes = True

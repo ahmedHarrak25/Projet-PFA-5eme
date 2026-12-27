@@ -13,9 +13,12 @@ from datetime import datetime
 from typing import Any, Literal
 from pydantic import BaseModel, Field, field_validator, model_validator
 
+from backend.app.services.mapping_service import validate_mapping_spec
 
-# Literal = seules ces 3 valeurs exactes sont acceptées
-Protocol = Literal["MQTT", "HTTP", "COAP"]
+
+# Literal = seules ces valeurs exactes sont acceptées
+Protocol = Literal["MQTT", "HTTP", "COAP", "TCP", "UDP", "WEBSOCKET"]
+MessageFormat = Literal["json", "binary", "csv", "key_value"]
 
 
 class DeviceBase(BaseModel):
@@ -27,6 +30,8 @@ class DeviceBase(BaseModel):
     mqtt_topic: str | None = Field(default=None, max_length=255)
     http_endpoint_hint: str | None = Field(default=None, max_length=255)
     coap_resource: str | None = Field(default=None, max_length=255)
+    message_format: MessageFormat = "json"
+    mapping_spec: dict[str, Any] | None = None
     metadata_json: dict[str, Any] | None = None
 
     @field_validator("protocol")
@@ -34,6 +39,11 @@ class DeviceBase(BaseModel):
     def normalize_protocol(cls, v: str) -> str:
         """Met le protocole en majuscules."""
         return v.upper()
+
+    @field_validator("message_format")
+    @classmethod
+    def normalize_message_format(cls, v: str) -> str:
+        return v.lower().strip()
 
     @model_validator(mode="after")
     def validate_protocol_fields(self):
@@ -54,6 +64,8 @@ class DeviceBase(BaseModel):
             self.mqtt_topic = self.mqtt_topic or None
         if proto != "COAP":
             self.coap_resource = self.coap_resource or None
+        # Valide mapping_spec selon format (json sans mapping accepté pour legacy)
+        self.mapping_spec = validate_mapping_spec(self.message_format, self.mapping_spec, allow_empty_json=True)
         return self
 
 
@@ -71,12 +83,19 @@ class DeviceUpdate(BaseModel):
     mqtt_topic: str | None = Field(default=None, max_length=255)
     http_endpoint_hint: str | None = Field(default=None, max_length=255)
     coap_resource: str | None = Field(default=None, max_length=255)
+    message_format: MessageFormat | None = None
+    mapping_spec: dict[str, Any] | None = None
     metadata_json: dict[str, Any] | None = None
 
     @field_validator("protocol")
     @classmethod
     def normalize_protocol(cls, v: str | None) -> str | None:
         return v.upper() if v else v
+
+    @field_validator("message_format")
+    @classmethod
+    def normalize_message_format(cls, v: str | None) -> str | None:
+        return v.lower().strip() if isinstance(v, str) else v
 
 
 class DeviceOut(DeviceBase):

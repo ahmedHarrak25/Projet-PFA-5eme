@@ -90,6 +90,39 @@ Détails consignés dans `docs/manual-checks.md`.
 5. **Compléter docs de livraison** : captures/rapport PDF si requis par l'encadrant, remplir `docs/manual-checks.md` avec preuves locales.
 6. **Nettoyage final** : vérifier `.env` non versionné, DB locale ignorée, README relu.
 
+
+## 8) Evolution tranches (PLAN.md) - 2026-12-27
+
+### Fait
+- Tranche 1: migration SQLite additive/idempotente (ackend/app/db/migrations.py, scripts/migrate_db.py), schema_migrations + PRAGMA user_version, startup hook dans main.py. Colonnes/config alertes multi-device pr?par?es. DB r?elle existante conserv?e (d?j? v2).
+- Tranche 2: message_decoder.py + mapping_service.py (json/binary/csv/key_value, JSON pointer). POST /api/v1/message-preview. Ingestion HTTP lit corps brut; MQTT/CoAP passent payload brut; pipeline commun measurement_service.ingest_raw_message(). Legacy JSON sans mapping conserv?.
+- Tranche 3: UI device-form (format + mapping JSON + sample + bouton preview) et colonne format dans devices.
+- Tranche 4: config bind/advertise (.env.example, config.py), /health d?taill?, CoAP sans ?largissement silencieux (fallback loopback explicite seulement).
+- Tranche 5: serveurs TCP/UDP (	cp_server.py, udp_server.py, socket_framing.py) + int?gration lifecycle/health + simulateurs TCP/UDP. Enveloppe device_id uint32 big-endian.
+- Tranche 6: WebSocket ingestion WS /api/v1/ingest/ws/{device_id} + simulateur WS + ack JSON.
+- Tranche 7: alertes multi-conditions all/any, max_age_seconds, snapshot, ack, resolve reason, endpoints d?tail/ack.
+- Tranche 8: UI lert-rules.html + lerts.html (actives/historique, inspect/ack/resolve).
+- Tranche 9: endpoint POST /api/v1/measurements/series + GET /api/v1/devices/{id}/metrics; monitoring UI multi-s?ries (line/bar/area/scatter), axes Y par unit?, auto-refresh.
+- Tranche 10: README/docs mis ? jour (architecture/decisions/requirements/manual-checks), simulateurs HTTP/MQTT/CoAP enrichis (host/port/mode fixed/random/format), ajout d?pendance websockets.
+
+### V?rifications r?elles ex?cut?es
+- python -m compileall -q backend simulators scripts -> PASS.
+- Migration smoke (copie DB legacy synth?tique v1 + dry-run DB r?elle) -> PASS.
+- Smoke Tranche 2 (TestClient): preview+ingest JSON mapping, binary/CSV/key_value, invalid reject, legacy JSON -> PASS.
+- Smoke Tranche 5 (asyncio): TCP length_prefixed + UDP ingestion + stockage -> PASS.
+- Smoke Tranche 6 (TestClient websocket): ack + stockage -> PASS.
+- Smoke Tranche 7: r?gle multi-device all + snapshot + r?solution -> PASS.
+- Smoke Tranche 9: /devices/{id}/metrics + /measurements/series -> PASS.
+
+### Incidents / r?solutions
+- migrations.py: dry-run transaction pouvait laisser un lock; ajout rollback explicite.
+- coap_server.py vid? accidentellement pendant un patch; restaur? depuis HEAD puis patchs r?appliqu?s.
+- Patch PowerShell quoting fragile: pr?f?rer scripts Python temporaires pour remplacements multi-lignes.
+- Smoke Tranche 9 lanc? sans env isol? a pollu? la DB r?elle avec devices D1/D2; donn?es de test supprim?es imm?diatement (devices/measurements nettoy?s, DB revenue ? 3 devices).
+
+### Reste ? valider manuellement (r?seau/UI r?els)
+- MQTT r?el Mosquitto, CoAP sur port libre, TCP/UDP/WS en LAN r?el, UI navigateur compl?te.
+
 ## 7) Commandes utiles
 
 ```powershell

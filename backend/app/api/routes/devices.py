@@ -56,6 +56,16 @@ def create_device(payload: DeviceCreate, db: Session = Depends(get_db)):
     return device
 
 
+@router.get("/{device_id}/metrics")
+def get_device_metrics(device_id: int, db: Session = Depends(get_db)):
+    device = device_service.get_device(db, device_id)
+    if not device:
+        raise HTTPException(status_code=404, detail="Appareil introuvable")
+    from sqlalchemy import select, func
+    from backend.app.db.models import Measurement
+    rows = db.execute(select(Measurement.metric, func.max(Measurement.unit)).where(Measurement.device_id==device_id).group_by(Measurement.metric).order_by(Measurement.metric)).all()
+    return {"device_id": device_id, "metrics": [{"metric": r[0], "unit": r[1]} for r in rows]}
+
 @router.get("/{device_id}", response_model=DeviceOut)
 def get_device(device_id: int, db: Session = Depends(get_db)):
     device = device_service.get_device(db, device_id)

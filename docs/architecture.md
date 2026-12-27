@@ -1,25 +1,36 @@
 # Architecture
 
 ## Vue logique
-- **Simulateurs / appareils** : MQTT, HTTP, CoAP
-- **Points d'entrée** :
-  - MQTT : broker Mosquitto -> client Paho dans le backend
-  - HTTP : `POST /api/v1/ingest/http/{device_id}` (FastAPI)
-  - CoAP : serveur aiocoap UDP/5683 (`/iot/devices/{id}/telemetry`)
-- **Adaptateurs** : `mqtt_adapter`, `http_adapter`, `coap_adapter` (parsing -> payload normalisable)
-- **Service métier commun** : `measurement_service` (validation, normalisation, persistance) + `alert_service` (évaluation règles)
-- **Stockage** : SQLite (`devices`, `measurements`, `alert_rules`, `alerts`)
-- **API consultation** : `/api/v1/devices|measurements|alerts|dashboard`
-- **Frontend** : pages HTML/JS (dashboard, devices, monitoring, alertes) appelant l'API
+- **Sources** : simulateurs/appareils MQTT, HTTP, CoAP, TCP, UDP, WebSocket.
+- **Entrées** :
+  - HTTP: `POST /api/v1/ingest/http/{device_id}` (FastAPI)
+  - MQTT: broker Mosquitto -> client Paho backend
+  - CoAP: serveur aiocoap UDP (`/iot/devices/{id}/telemetry`)
+  - TCP: serveur asyncio (framing raw/newline/length_prefixed)
+  - UDP: serveur datagramme asyncio
+  - WebSocket: `WS /api/v1/ingest/ws/{device_id}`
+- **Décodage/mapping** : `message_decoder` + `mapping_service` selon `device.message_format/mapping_spec` (json/binary/csv/key_value).
+- **Service commun** : `measurement_service` (validation, normalisation canonique, persistance) + `alert_service` (évaluation règles).
+- **Stockage** : SQLite (`devices`, `measurements`, `alert_rules`, `alerts`, `schema_migrations`).
+- **API consultation/UI** : devices, measurements/series, alerts/alert-rules, dashboard; frontend Bootstrap/Chart.js.
 
-## Flux de données (commun)
-1. Réception message (MQTT/HTTP/CoAP)
-2. Identification appareil + vérifications (actif, protocole)
-3. Parsing adaptateur
-4. Normalisation -> mesures canoniques
-5. Insertion DB
+## Flux commun
+1. Réception (protocole)
+2. Résolution device + contrôles (existe, actif, protocole)
+3. Décodage brut + mapping (ou legacy JSON)
+4. Normalisation canonique
+5. Insert `measurements`
 6. Évaluation règles d'alerte
-7. Affichage dashboard/monitoring/alertes
+7. Exposition API/UI
+
+## Migrations SQLite
+- Démarrage: `create_all()` puis migrations additives/idempotentes.
+- `schema_migrations` + `PRAGMA user_version`.
+- Tranche 1: colonnes device/alert évolutives sans perte de données.
+
+## Réseau
+- Bind et advertise séparés (`.env`).
+- CoAP: pas de fallback loopback silencieux; fallback explicite seulement via `COAP_ALLOW_LOOPBACK_FALLBACK=true`.
 
 ## Extensibilité
-Ajouter un protocole = nouvel adaptateur + point d'entrée, sans modifier le service métier ni le modèle de stockage.
+Nouveau protocole = point d'entrée + résolution device + appel `ingest_raw_message()`. Nouveau format = décodeur/mapping, sans casser le pipeline commun.

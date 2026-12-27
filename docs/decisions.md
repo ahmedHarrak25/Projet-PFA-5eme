@@ -1,24 +1,37 @@
-# Décisions techniques
+# Décisions
 
-## D-001 Stack
-- FastAPI + SQLAlchemy + SQLite pour un monolithe simple et local.
-- Paho-MQTT pour MQTT, aiocoap pour CoAP.
+## Conserver
+- FastAPI + SQLAlchemy + SQLite (prototype local, simple).
+- Pipeline commun de normalisation des mesures (factorisation inter-protocoles).
+- MQTT via broker Mosquitto + client Paho intégré backend.
+- UI simple HTML/JS servie par FastAPI.
 
-## D-002 Modèle canonique
-- Toute mesure ingérée (MQTT/HTTP/CoAP) est convertie en structure canonique `{device_id, protocol, metric, value, unit, measured_at}` avant stockage/alertes.
+## Tranche 1 (migration)
+- Migrations SQLite additives/idempotentes, exécutées au démarrage après `create_all()`.
+- Suivi version: table `schema_migrations` + `PRAGMA user_version`.
+- Pas de suppression/recréation de `data/iot_platform.db`.
+- Compat legacy alert rules: colonnes `device_id/metric/operator/threshold` conservées + ajout `conditions_json` (1 condition).
 
-## D-003 Protocoles
-- HTTP : endpoint REST `POST /api/v1/ingest/http/{device_id}`.
-- MQTT : abonnement wildcard `iot/devices/+/telemetry` + topics configurés par appareil ; identification par topic.
-- CoAP : serveur CoAP sur UDP/5683, ressource `/iot/devices/{device_id}/telemetry` (POST/PUT JSON) ; identification par ressource ou id dans le path.
+## Tranche 2 (formats/mapping)
+- `message_format` + `mapping_spec` par device.
+- Décodeurs: JSON, binary, CSV, key_value.
+- JSON sans mapping reste en mode legacy (compat payloads actuels).
+- Preview `POST /api/v1/message-preview` (validation + résultat normalisé, aucune écriture DB).
 
-## D-004 Alertes
-- Évaluation synchrone après chaque mesure ingérée.
-- Anti-doublon : une seule alerte active par règle tant que la condition reste vraie.
-- Résolution automatique quand la valeur revient à la normale.
+## Tranches 4-6 (réseau/protocoles)
+- Bind/advertise séparés dans config.
+- CoAP bind explicite (pas d'élargissement silencieux de portée).
+- TCP/UDP: framing/enveloppe simple avec `device_id` uint32 big-endian préfixé (choix MVP robuste, pas d'inférence fragile).
+- WebSocket: endpoint FastAPI, auth légère/origine configurable (prototype).
 
-## D-005 Qualité
-- Aucun test automatisé. Vérifications manuelles indispensables documentées dans `docs/manual-checks.md`.
+## Tranche 7 (alertes)
+- Règles multi-conditions `all/any` + `max_age_seconds`.
+- Évaluation sur ingestion (pas de scheduler périodique en MVP).
+- Snapshot déclencheur + ack/resolve + historique.
 
-## D-006 Frontend
-- HTML/JS/Bootstrap/Chart.js servi par FastAPI (`/ui`) pour éviter les problèmes CORS en local.
+## Différer
+- Auth forte/RBAC/JWT.
+- DTLS CoAP / TLS MQTT obligatoire.
+- Moteur d'alertes distribué/temps réel périodique.
+- Observabilité production (metrics/traces centralisées).
+- Tests automatisés (interdits par consigne).

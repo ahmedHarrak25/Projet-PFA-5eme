@@ -1,24 +1,26 @@
-# Exigences (MVP)
+# Exigences
 
 ## Objectif
-Plateforme IoT générique, multiprotocole et configurable permettant de gérer des appareils, ingérer des mesures via MQTT/HTTP/CoAP, normaliser/stocker/visualiser les données et déclencher des alertes.
+Plateforme IoT générique, multiprotocole et configurable (PFA) : gestion appareils, ingestion multi-protocole, mapping formats, normalisation, stockage, monitoring, alertes.
 
 ## Exigences fonctionnelles
-- Gestion appareils : CRUD, activation/désactivation, type, protocole, configuration protocolaire.
-- Protocoles : ingestion réelle MQTT, HTTP/REST, CoAP.
-- Normalisation : tous les messages passent par un modèle canonique puis un service métier commun.
-- Mesures : stockage, consultation, filtres (device, metric, période).
-- Dashboard : statistiques réelles depuis la base + dernières mesures.
-- Monitoring : liste + graphique filtrable.
-- Alertes : règles de seuil (gt/gte/lt/lte), déclenchement, anti-doublon actif, résolution au retour à la normale.
-- Simulateurs : HTTP, MQTT, CoAP.
+- Gestion appareils: CRUD, activation/désactivation, type, protocole, config protocolaire.
+- Protocoles: MQTT, HTTP/REST, CoAP, TCP, UDP, WebSocket.
+- Formats: JSON, binary, CSV, key_value; mapping configurable par device; preview avant validation.
+- Normalisation: messages -> modèle canonique -> service métier commun -> DB.
+- Mesures: stockage, consultation, filtres (device, metric, période), séries multi-device/métrique.
+- Dashboard: stats réelles + dernières mesures.
+- Monitoring: multi-séries, graphes line/bar/area/scatter, axes séparés par unité.
+- Alertes: seuils simples et multi-conditions (all/any), fraîcheur `max_age_seconds`, déclenchement, anti-doublon actif, résolution, ack, historique/snapshot.
+- Réseau: config LAN (bind/advertise), simulateurs externes.
+- Migration DB: additive/idempotente, pas de suppression de données.
 
 ## Exigences non fonctionnelles
 - Prototype exécutable localement.
-- Code structuré (adaptateurs / services / routes / modèles).
-- Validation des entrées et gestion d'erreurs.
+- Code structuré (adaptateurs/décodeurs/services/routes/modèles).
+- Validation entrées + erreurs explicites.
 - Pas de secrets dans le dépôt.
-- Pas de tests automatisés : vérifications manuelles indispensables uniquement.
+- Pas de tests automatisés: vérifications manuelles indispensables.
 
-## Hors périmètre (MVP)
-- Auth avancée, WebSocket, export CSV, rôles, déploiement cloud, matériel réel, DTLS CoAP.
+## Hors périmètre
+- Auth/RBAC production, TLS/DTLS complet, moteur alertes distribué, déploiement cloud, matériel réel.

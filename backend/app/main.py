@@ -22,9 +22,12 @@ from backend.app.core.config import settings
 from backend.app.core.logging_config import setup_logging
 from backend.app.db.database import Base, engine, SessionLocal
 from backend.app.db.models import Device  # noqa: F401  (import nécessaire pour que la table soit connue)
-from backend.app.api.routes import devices, ingestion, measurements, alerts, dashboard
+from backend.app.db.migrations import run_migrations_safe
+from backend.app.api.routes import devices, ingestion, measurements, alerts, dashboard, message_preview, websocket_ingestion
 from backend.app.services.mqtt_manager import mqtt_manager
 from backend.app.services.coap_server import coap_manager
+from backend.app.services.tcp_server import tcp_manager
+from backend.app.services.udp_server import udp_manager
 from backend.app.schemas.device import DeviceCreate
 from backend.app.services import device_service
 
@@ -85,12 +88,18 @@ async def lifespan(app: FastAPI):
     le code APRÈS `yield` s'exécute à l'arrêt (Ctrl+C)."""
     # --- Démarrage ---
     Base.metadata.create_all(bind=engine)  # crée les tables si elles n'existent pas
+    migration_report = run_migrations_safe(engine)
+    logger.info("Schema DB: v%s -> v%s (applied=%s)", migration_report.current_version, migration_report.target_version, migration_report.applied)
     seed_demo_data()
     mqtt_manager.start()        # MQTT : se connecte au broker (en arrière-plan)
     await coap_manager.start()  # CoAP : ouvre le port UDP 5683
+    await tcp_manager.start()
+    await udp_manager.start()
     logger.info("Application démarrée")
     yield
     # --- Arrêt (dans l'ordre inverse) ---
+    await udp_manager.stop()
+    await tcp_manager.stop()
     await coap_manager.stop()
     mqtt_manager.stop()
     logger.info("Application arrêtée")
@@ -112,9 +121,11 @@ app.add_middleware(
 api_prefix = settings.api_prefix
 app.include_router(devices.router, prefix=api_prefix)       # /api/v1/devices
 app.include_router(ingestion.router, prefix=api_prefix)     # /api/v1/ingest/http/{id}
+app.include_router(message_preview.router, prefix=api_prefix)  # /api/v1/message-preview
 app.include_router(measurements.router, prefix=api_prefix)  # /api/v1/measurements
 app.include_router(alerts.router, prefix=api_prefix)        # /api/v1/alert-rules et /api/v1/alerts
 app.include_router(dashboard.router, prefix=api_prefix)     # /api/v1/dashboard/summary
+app.include_router(websocket_ingestion.router, prefix=api_prefix)  # WS /api/v1/ingest/ws/{device_id}
 
 
 @app.get("/health")
@@ -124,8 +135,30 @@ def health():
     return {
         "status": "ok",
         "app": settings.app_name,
-        "mqtt": {"enabled": settings.mqtt_enabled, "connected": mqtt_manager.connected},
-        "coap": {"enabled": settings.coap_enabled, "running": coap_manager.running},
+        "http": {
+            "bind_host": settings.http_bind_host,
+            "port": settings.http_port,
+            "advertise_host": settings.http_advertise_host,
+        },
+        "mqtt": {
+            "enabled": settings.mqtt_enabled,
+            "connected": mqtt_manager.connected,
+            "host": settings.mqtt_host,
+            "port": settings.mqtt_port,
+            "advertise_host": settings.mqtt_advertise_host,
+        },
+        "coap": {
+            "enabled": settings.coap_enabled,
+            "running": coap_manager.running,
+            "bind_host": settings.coap_host,
+            "bound_host": getattr(coap_manager, "bound_host", None),
+            "port": settings.coap_port,
+            "advertise_host": settings.coap_advertise_host,
+            "allow_loopback_fallback": settings.coap_allow_loopback_fallback,
+        },
+        "tcp": {"enabled": settings.tcp_enabled, "running": tcp_manager.running, "bind_host": settings.tcp_host, "port": settings.tcp_port, "advertise_host": settings.tcp_advertise_host, "framing": settings.tcp_framing},
+        "udp": {"enabled": settings.udp_enabled, "running": udp_manager.running, "bind_host": settings.udp_host, "port": settings.udp_port, "advertise_host": settings.udp_advertise_host},
+        "websocket": {"enabled": settings.websocket_enabled, "advertise_host": settings.websocket_advertise_host, "path": "/api/v1/ingest/ws/{device_id}"},
     }
 
 

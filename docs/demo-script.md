@@ -16,3 +16,11 @@
 7. **Multiprotocole** : filtrer/afficher les mesures des 3 protocoles dans la même page Monitoring (même modèle).
 8. **Alerte** : créer règle `temperature > 30` sur device MQTT ; attendre une mesure > 30 (alerte active) puis < 30 (résolution).
 9. **Conclusion** : rappeler générique + multiprotocole (MQTT/HTTP/CoAP) + configurable.
+
+
+## Addendum tranches 2-10
+- Montrer config device: format+mapping+preview (JSON ou binary) puis ingestion.
+- Montrer TCP/UDP/WS: simulateur envoie -> mesure visible dashboard/monitoring.
+- Montrer r?gle multi-conditions (all/any) + d?clenchement + ack/resolve + historique.
+- Montrer monitoring multi-s?ries (2 m?triques/unit?s), changement type graphe.
+- Montrer /health avec bind/advertise par protocole.

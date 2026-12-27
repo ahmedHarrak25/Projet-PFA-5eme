@@ -23,6 +23,7 @@ from sqlalchemy import select, desc
 
 from backend.app.db.models import Device, Measurement
 from backend.app.services.alert_service import evaluate_measurement
+from backend.app.services.message_decoder import decode_message, DecodeError
 
 
 # Clés qui ont un rôle spécial : elles ne sont jamais prises pour un nom de mesure.
@@ -161,6 +162,100 @@ def normalize_payload(payload: dict[str, Any], device: Device, protocol: str) ->
     if not items:
         raise ValueError("aucune mesure valide trouvée dans le payload")
     return items
+
+
+def normalize_decoded_records(records: list[dict[str, Any]], device: Device, protocol: str) -> list[dict[str, Any]]:
+    """Validate decoded/mapped records into canonical measurement dicts."""
+    protocol = protocol.upper()
+    items: list[dict[str, Any]] = []
+    for rec in records:
+        if not isinstance(rec, dict):
+            raise ValueError("Enregistrement décodé invalide")
+        metric = rec.get("metric")
+        if not metric or not isinstance(metric, str):
+            raise ValueError("metric manquant ou invalide")
+        value = _finite_number(rec.get("value"))
+        unit = rec.get("unit")
+        if unit is not None and not isinstance(unit, str):
+            raise ValueError("unit invalide")
+        measured_at = _parse_timestamp(rec.get("timestamp") if rec.get("timestamp") is not None else rec.get("measured_at"))
+        metadata = rec.get("metadata")
+        if metadata is not None and not isinstance(metadata, dict):
+            raise ValueError("metadata invalide")
+        items.append({
+            "device_id": device.id,
+            "protocol": protocol,
+            "metric": metric.strip(),
+            "value": value,
+            "unit": unit,
+            "measured_at": measured_at,
+            "metadata_json": metadata,
+        })
+    if not items:
+        raise ValueError("aucune mesure valide trouvée dans le payload")
+    return items
+
+
+def ingest_decoded_records(db: Session, device: Device, records: list[dict[str, Any]], protocol: str) -> list[Measurement]:
+    protocol = protocol.upper()
+    if device.protocol.upper() != protocol:
+        raise PermissionError(f"l'appareil {device.id} n'accepte pas le protocole {protocol}")
+    if not device.is_active:
+        raise PermissionError(f"l'appareil {device.id} est désactivé")
+
+    normalized = normalize_decoded_records(records, device, protocol)
+    created: list[Measurement] = []
+    for item in normalized:
+        m = Measurement(
+            device_id=item["device_id"],
+            metric=item["metric"],
+            value=item["value"],
+            unit=item["unit"],
+            protocol=item["protocol"],
+            measured_at=item["measured_at"],
+            received_at=_utcnow(),
+            metadata_json=item.get("metadata_json"),
+        )
+        db.add(m)
+        db.flush()
+        created.append(m)
+        evaluate_measurement(db, m)
+
+    db.commit()
+    for m in created:
+        db.refresh(m)
+    return created
+
+
+def ingest_raw_message(db: Session, device: Device, raw: Any, protocol: str, *, declared_device_id: Any = None) -> list[Measurement]:
+    """Decode raw message using device format/mapping then ingest."""
+    protocol = protocol.upper()
+    if device.protocol.upper() != protocol:
+        raise PermissionError(f"l'appareil {device.id} n'accepte pas le protocole {protocol}")
+    if not device.is_active:
+        raise PermissionError(f"l'appareil {device.id} est désactivé")
+
+    message_format = getattr(device, "message_format", None) or "json"
+    mapping_spec = getattr(device, "mapping_spec", None)
+
+    try:
+        records, _meta = decode_message(message_format, raw, mapping_spec)
+    except DecodeError as e:
+        raise ValueError(str(e)) from e
+
+    # Legacy JSON path: keep existing normalization behavior exactly.
+    if len(records) == 1 and records[0].get("__legacy_json__"):
+        payload = records[0]["payload"]
+        return ingest_measurements(db, device, payload, protocol)
+
+    # Declared device id check (from mapping/metadata or explicit arg)
+    for rec in records:
+        md = rec.get("metadata") or {}
+        declared = declared_device_id if declared_device_id is not None else md.get("declared_device_id")
+        if declared is not None and str(declared) != str(device.id):
+            raise ValueError(f"device_id déclaré ({declared}) ne correspond pas à l'appareil résolu ({device.id})")
+
+    return ingest_decoded_records(db, device, records, protocol)
 
 
 def ingest_measurements(db: Session, device: Device, payload: dict[str, Any], protocol: str) -> list[Measurement]:

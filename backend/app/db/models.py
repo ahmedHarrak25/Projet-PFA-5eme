@@ -74,6 +74,8 @@ class Device(Base):
     mqtt_topic: Mapped[str | None] = mapped_column(String(255), nullable=True)  # MQTT : topic écouté
     http_endpoint_hint: Mapped[str | None] = mapped_column(String(255), nullable=True)  # HTTP : URL à appeler (information)
     coap_resource: Mapped[str | None] = mapped_column(String(255), nullable=True)  # CoAP : chemin de la ressource
+    message_format: Mapped[str] = mapped_column(String(20), default="json", nullable=False)  # json|binary|csv|key_value
+    mapping_spec: Mapped[dict | None] = mapped_column(JSON, nullable=True)  # mapping de décodage (versionné)
     metadata_json: Mapped[dict | None] = mapped_column(JSON, nullable=True)  # infos libres (lieu, métriques...)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, nullable=False)
     updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, onupdate=utcnow, nullable=False)
@@ -98,6 +100,7 @@ class Measurement(Base):
     protocol: Mapped[str] = mapped_column(String(10), nullable=False)  # par quel protocole la mesure est arrivée
     measured_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), index=True, nullable=False)  # quand le capteur a mesuré
     received_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, nullable=False)  # quand le serveur l'a reçue
+    metadata_json: Mapped[dict | None] = mapped_column(JSON, nullable=True)  # métadonnées extraites (facultatif)
 
     device: Mapped["Device"] = relationship(back_populates="measurements")
     alerts: Mapped[list["Alert"]] = relationship(back_populates="measurement")
@@ -113,6 +116,10 @@ class AlertRule(Base):
     threshold: Mapped[float] = mapped_column(Float, nullable=False)  # le seuil
     severity: Mapped[str] = mapped_column(String(20), default="warning", nullable=False)  # info | warning | critical
     is_active: Mapped[bool] = mapped_column(Boolean, default=True, nullable=False)
+    condition_mode: Mapped[str] = mapped_column(String(10), default="all", nullable=False)  # all|any (tranche 7)
+    max_age_seconds: Mapped[int | None] = mapped_column(Integer, nullable=True)  # fraîcheur (tranche 7)
+    conditions_json: Mapped[list | None] = mapped_column(JSON, nullable=True)  # conditions composées (tranche 7)
+    reactivation_pending: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False)  # réactivation après résolution manuelle
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, nullable=False)
 
     device: Mapped["Device"] = relationship(back_populates="alert_rules")
@@ -136,6 +143,10 @@ class Alert(Base):
     status: Mapped[str] = mapped_column(String(20), default="active", nullable=False)  # active ou resolved (résolue)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, nullable=False)
     resolved_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)  # rempli à la résolution
+    trigger_snapshot: Mapped[dict | list | None] = mapped_column(JSON, nullable=True)  # preuves de déclenchement (tranche 7/8)
+    acknowledged_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    note: Mapped[str | None] = mapped_column(Text, nullable=True)
+    resolved_reason: Mapped[str | None] = mapped_column(String(50), nullable=True)
 
     device: Mapped["Device"] = relationship(back_populates="alerts")
     measurement: Mapped["Measurement | None"] = relationship(back_populates="alerts")

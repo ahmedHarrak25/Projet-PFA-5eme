@@ -79,9 +79,8 @@ class CoAPTelemetryResource(resource.Resource if resource else object):
                     return (False, 4.00, {"error": "L'appareil ne correspond pas au protocole COAP"})
                 if not device.is_active:
                     return (False, 4.03, {"error": "Appareil désactivé"})
-                # 3) Octets -> dictionnaire, puis 4) service commun aux 3 protocoles
-                payload = self.adapter.parse_message(request.payload)
-                created = measurement_service.ingest_measurements(db, device, payload, protocol="COAP")
+                # 3-4) Decodage selon format/mapping du device (legacy JSON conserve), puis ingestion commune.
+                created = measurement_service.ingest_raw_message(db, device, request.payload, protocol="COAP")
                 return (True, 2.01, {"status": "success", "device_id": device.id, "accepted_measurements": len(created)})
             except ValueError as e:
                 db.rollback()  # données invalides -> 4.00 Bad Request
@@ -191,18 +190,22 @@ class CoAPManager:
             return
         # On essaie l'adresse configurée, puis une adresse de secours
         # (certaines machines Windows refusent 0.0.0.0 avec aiocoap).
+        # Bind explicite. Pas d'élargissement silencieux.
         bind_host = settings.coap_host
         candidates = [bind_host]
-        if bind_host == "0.0.0.0":
+        if getattr(settings, 'coap_allow_loopback_fallback', False) and bind_host != "127.0.0.1":
             candidates.append("127.0.0.1")
-        elif bind_host == "127.0.0.1":
-            candidates.append("0.0.0.0")
+            logger.warning("CoAP fallback loopback activé explicitement (COAP_ALLOW_LOOPBACK_FALLBACK=true)")
         last_err = None
+        self.bound_host = None
         for host in candidates:
             try:
                 site = DynamicCoAPSite(self)
                 self.context = await aiocoap.Context.create_server_context(site, bind=(host, settings.coap_port))
                 self.running = True
+                self.bound_host = host
+                if host != bind_host:
+                    logger.warning("CoAP bind demandé=%s mais bind effectif=%s (fallback explicite)", bind_host, host)
                 logger.info("Serveur CoAP démarré sur %s:%s", host, settings.coap_port)
                 return
             except Exception as e:
@@ -211,6 +214,7 @@ class CoAPManager:
         # Si le port est occupé : on le signale, mais le reste de l'application continue
         logger.error("Impossible de démarrer le serveur CoAP: %s", last_err)
         self.running = False
+        self.bound_host = None
 
     async def stop(self) -> None:
         """Arrête proprement le serveur CoAP."""

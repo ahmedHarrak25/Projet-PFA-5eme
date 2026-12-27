@@ -26,3 +26,13 @@ Les 3 sont ingérés puis normalisés vers le même modèle.
 - Pas d'auth forte / pas de DTLS CoAP / pas de scaling multi-noeuds.
 - SQLite local, pas de bus d'événements temps réel (WebSocket non implémenté).
 - Vérifications manuelles uniquement (pas de tests automatisés).
+
+
+## Addendum Q/R (tranches 2-10)
+- **Pourquoi mapping par device ?** Formats h?t?rog?nes; normalisation commune apr?s d?codage.
+- **Pourquoi preview ?** Valider mapping/payload sans polluer la DB.
+- **Pourquoi bind vs advertise ?** Bind = interface d'?coute; advertise = adresse ? donner aux devices LAN.
+- **TCP/UDP comment identifier device ?** Enveloppe device_id uint32 big-endian (simple/robuste).
+- **WS r?le ?** Canal full-duplex simple; m?me pipeline que autres protocoles.
+- **Alerte multi-device ?** Conditions ?valu?es sur derni?res mesures fra?ches; snapshot conserv?.
+- **Pourquoi pas scheduler ?** MVP: ?valuation sur ingestion; freshness v?rifi?e au moment ?valuation.

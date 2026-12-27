@@ -1,33 +1,28 @@
 # Plateforme IoT générique, multiprotocole et configurable
 
-Prototype PFA réalisé par l'agent IA. La plateforme centralise des appareils IoT hétérogènes et ingère des mesures via **MQTT**, **HTTP/REST** et **CoAP**, les normalise dans un modèle commun, les stocke, les affiche dans un dashboard, et déclenche des alertes configurables.
+Prototype PFA. Centralise des appareils IoT hétérogènes et ingère des mesures via **MQTT, HTTP/REST, CoAP, TCP, UDP, WebSocket**. Normalise dans un modèle commun, stocke en SQLite, affiche dashboard/monitoring, déclenche alertes configurables.
 
-## Fonctionnalités (MVP)
-- CRUD appareils (MQTT / HTTP / CoAP) avec configuration spécifique par protocole
-- Ingestion HTTP : `POST /api/v1/ingest/http/{device_id}`
-- Ingestion MQTT : abonnement broker Mosquitto (topic configurable)
-- Ingestion CoAP : endpoint CoAP `coap://<host>:5683/iot/devices/{device_id}/telemetry`
-- Normalisation vers un modèle de mesure commun (même pipeline pour les 3 protocoles)
-- Stockage SQLite (SQLAlchemy)
-- Dashboard + monitoring + alertes (frontend HTML/JS/Bootstrap/Chart.js)
-- Simulateurs Python : HTTP, MQTT, CoAP
-- Vérifications manuelles indispensables (pas de tests automatisés)
+## Fonctionnalités
+- CRUD appareils (MQTT / HTTP / CoAP / TCP / UDP / WEBSOCKET) + config protocole.
+- Formats de message par device: `json`, `binary`, `csv`, `key_value` + `mapping_spec` (JSON).
+- Preview de mapping sans écriture DB: `POST /api/v1/message-preview`.
+- Ingestion HTTP: `POST /api/v1/ingest/http/{device_id}` (corps JSON ou brut selon format).
+- Ingestion MQTT: abonnement broker Mosquitto (`iot/devices/+/telemetry` + topics actifs).
+- Ingestion CoAP: `coap://<host>:5683/iot/devices/{device_id}/telemetry` (POST/PUT).
+- Ingestion TCP: serveur asyncio (framing `raw|newline|length_prefixed`), enveloppe `device_id` 4 octets big-endian + payload.
+- Ingestion UDP: datagramme `device_id` 4 octets big-endian + payload.
+- Ingestion WebSocket: `ws://<host>:8000/api/v1/ingest/ws/{device_id}` (texte/binaire, ACK JSON).
+- Pipeline commun: decode -> mapping -> normalize -> store Measurement -> evaluate alerts.
+- Alertes: règles simples et multi-conditions (`all`/`any`), snapshot déclencheur, ack/resolve, historique.
+- Monitoring: multi-séries (device+métrique), types `line/bar/area/scatter`, axes Y séparés par unité.
+- Migrations SQLite additives/idempotentes (`schema_migrations` + `PRAGMA user_version`), sans suppression DB.
+- Simulateurs Python: HTTP, MQTT, CoAP, TCP, UDP, WebSocket.
 
 ## Stack
-- Python 3.11+ (testé avec Python 3.12)
-- FastAPI + Uvicorn
-- SQLAlchemy + SQLite
-- Paho-MQTT (client MQTT)
-- aiocoap (serveur/client CoAP)
-- Frontend : HTML/CSS/JS + Bootstrap 5 + Chart.js (CDN)
-
-## Structure
-Voir l'arborescence du dépôt (`backend/`, `frontend/`, `simulators/`, `docs/`, `scripts/`).
-
-## Prérequis
-- Python 3.11+ installé
-- (Pour MQTT) Mosquitto installé localement
-- (Pour CoAP) `aiocoap` installé via `pip` (inclus dans `requirements.txt`)
+- Python 3.11+ (testé 3.12)
+- FastAPI + Uvicorn, SQLAlchemy + SQLite
+- Paho-MQTT, aiocoap, websockets
+- Frontend: HTML/CSS/JS + Bootstrap 5 + Chart.js (CDN)
 
 ## Installation (Windows PowerShell)
 ```powershell
@@ -38,103 +33,76 @@ pip install -r requirements.txt
 Copy-Item .env.example .env
 ```
 
-## Installation (Linux/macOS)
-```bash
-python -m venv .venv
-source .venv/bin/activate
-pip install -r requirements.txt
-cp .env.example .env
-```
-
-## Lancement du backend
+## Lancement
 ```powershell
 .venv\Scripts\Activate.ps1
-uvicorn backend.app.main:app --reload
+uvicorn backend.app.main:app --reload --host 0.0.0.0 --port 8000
 ```
-- API: http://127.0.0.1:8000
-- Santé: http://127.0.0.1:8000/health
+- UI: http://127.0.0.1:8000/ (ou `/ui/index.html`)
+- API/health: http://127.0.0.1:8000/health
 - Swagger: http://127.0.0.1:8000/docs
-- Frontend servi par le backend: http://127.0.0.1:8000/ (ou /ui/index.html)
 
-Au démarrage, la base SQLite est créée automatiquement (`data/iot_platform.db`) et des appareils de démo sont seedés (MQTT/HTTP/CoAP) si la base est vide.
+Au démarrage: migrations SQLite idempotentes + seed démo (si DB vide).
 
-## Démarrer Mosquitto (MQTT)
-Lancer Mosquitto sur `127.0.0.1:1883` (installation locale). Exemple (si installé) :
-```powershell
-mosquitto
-```
-Le backend s'abonne automatiquement au wildcard `iot/devices/+/telemetry` et aux topics des appareils MQTT actifs.
+## Config réseau (LAN)
+`.env` sépare bind vs advertise:
+- `HTTP_BIND_HOST/HTTP_PORT/HTTP_ADVERTISE_HOST`
+- `MQTT_HOST/MQTT_PORT/MQTT_ADVERTISE_HOST` (broker)
+- `COAP_HOST/COAP_PORT/COAP_ADVERTISE_HOST` (+ `COAP_ALLOW_LOOPBACK_FALLBACK=false` par défaut)
+- `TCP_ENABLED/TCP_HOST/TCP_PORT/TCP_ADVERTISE_HOST/TCP_FRAMING`
+- `UDP_ENABLED/UDP_HOST/UDP_PORT/UDP_ADVERTISE_HOST`
+- `WEBSOCKET_ENABLED/WEBSOCKET_ADVERTISE_HOST/WEBSOCKET_ALLOWED_ORIGINS`
+
+Pour exposition LAN: binder en `0.0.0.0` (HTTP/TCP/UDP/CoAP selon besoin), garder advertise = IP LAN.
 
 ## Simulateurs
-
-### HTTP
 ```powershell
-.venv\Scripts\Activate.ps1
-python simulators/http_device.py --url http://127.0.0.1:8000/api/v1/ingest/http/2 --interval 5
+# HTTP
+python simulators/http_device.py --host 127.0.0.1 --port 8000 --device-id 2 --mode fixed --metric temperature --value 25.4 --unit C --count 1
+
+# MQTT (broker Mosquitto requis)
+python simulators/mqtt_device.py --host 127.0.0.1 --port 1883 --topic iot/devices/1/telemetry --mode fixed --metric temperature --value 26.5 --count 1
+
+# CoAP
+python simulators/coap_device.py --host 127.0.0.1 --port 5683 --device-id 3 --mode fixed --metric co2 --value 900 --count 1
+
+# TCP (TCP_ENABLED=true)
+python simulators/tcp_device.py --host 127.0.0.1 --port 9000 --device-id 4 --framing length_prefixed --metric-key speed --value 12
+
+# UDP (UDP_ENABLED=true)
+python simulators/udp_device.py --host 127.0.0.1 --port 9001 --device-id 5 --metric-key speed --value 33
+
+# WebSocket
+python simulators/websocket_device.py --url ws://127.0.0.1:8000/api/v1/ingest/ws/6 --metric-key speed --value 55
 ```
 
-### MQTT (broker Mosquitto requis)
-```powershell
-.venv\Scripts\Activate.ps1
-python simulators/mqtt_device.py --host 127.0.0.1 --port 1883 --topic iot/devices/1/telemetry --interval 5
-```
-
-### CoAP
-```powershell
-.venv\Scripts\Activate.ps1
-python simulators/coap_device.py --host 127.0.0.1 --port 5683 --device-id 3 --interval 5
-```
-
-## Exemples de payloads
-
-### HTTP (POST JSON)
+## Mapping / preview (exemples)
+JSON mapping:
 ```json
-{"temperature": 24.8, "humidity": 61, "timestamp": "2026-12-09T14:30:00Z"}
+{"version":1,"mode":"single","fields":{"metric":"/sensor/name","value":"/sensor/reading","unit":"/sensor/unit","timestamp":"/time"}}
 ```
-
-### MQTT (topic `iot/devices/1/telemetry`)
+Binary mapping:
 ```json
-{"temperature": 26.5, "timestamp": "2026-12-09T14:30:00Z"}
+{"version":1,"mode":"single","binary":{"byte_order":"big","length":6,"fields":[{"name":"timestamp","offset":0,"type":"uint32"},{"name":"speed","offset":4,"type":"uint16","scale":0.1}]},"constants":{"metric":"vehicle_speed","unit":"km/h"},"fields":{"value":"speed","timestamp":"timestamp"},"timestamp_encoding":"unix_seconds"}
 ```
 
-### CoAP (POST coap://127.0.0.1:5683/iot/devices/3/telemetry)
-```json
-{"co2": 620, "temperature": 22.4, "timestamp": "2026-12-09T14:30:00Z"}
-```
+## Routes principales
+- `GET /health`
+- `GET/POST/PUT/DELETE /api/v1/devices`, `GET /api/v1/devices/{id}/metrics`
+- `POST /api/v1/message-preview`
+- `POST /api/v1/ingest/http/{device_id}`
+- `WS /api/v1/ingest/ws/{device_id}`
+- `GET /api/v1/measurements`, `GET /api/v1/measurements/latest`, `POST /api/v1/measurements/series`
+- `GET/POST/PUT/DELETE /api/v1/alert-rules`
+- `GET /api/v1/alerts`, `GET /api/v1/alerts/{id}`, `PATCH /api/v1/alerts/{id}/acknowledge`, `PATCH /api/v1/alerts/{id}/resolve`
+- `GET /api/v1/dashboard/summary`
 
-## Routes / ressources principales
-- `GET /health` : santé backend + état MQTT/CoAP
-- `GET/POST /api/v1/devices` : liste/création appareils
-- `GET/PUT/DELETE /api/v1/devices/{id}` : détail/modification/suppression
-- `POST /api/v1/ingest/http/{device_id}` : ingestion HTTP
-- `GET /api/v1/measurements` : mesures (filtres `device_id`, `metric`, `start`, `end`, `limit`, `offset`)
-- `GET /api/v1/measurements/latest` : dernières mesures
-- `GET/POST /api/v1/alert-rules`, `PUT/DELETE /api/v1/alert-rules/{id}` : règles d'alerte
-- `GET /api/v1/alerts`, `PATCH /api/v1/alerts/{id}/resolve` : alertes
-- `GET /api/v1/dashboard/summary` : résumé dashboard
-- CoAP : `coap://<host>:5683/iot/devices/{device_id}/telemetry` (POST/PUT JSON)
-
-## Vérifications manuelles indispensables (pas de tests automatisés)
-Voir `docs/manual-checks.md`. Minimum à vérifier :
-1. Backend démarre et `/health` répond
-2. Frontend s'ouvre
-3. Smoke HTTP (mesure ingérée et visible)
-4. Smoke MQTT (mesure ingérée et visible)
-5. Smoke CoAP (mesure ingérée et visible)
-6. Smoke alerte (déclenchement + résolution)
-
-## Dépannage
-- **MQTT déconnecté** : vérifier que Mosquitto tourne sur le port 1883 et que `MQTT_HOST/MQTT_PORT` sont corrects.
-- **CoAP arrêté** : vérifier que `aiocoap` est installé et que le port 5683 est libre.
-- **Port 8000 occupé** : lancer avec `--port 8001`.
-- **Erreur CORS en ouvrant le HTML en fichier** : préférer l'URL `http://127.0.0.1:8000/` (frontend servi par le backend).
-- **DB verrouillée (SQLite)** : éviter plusieurs processus écrivant massivement en parallèle (prototype local).
+## Vérifications
+Voir `docs/manual-checks.md`. Pas de tests automatisés.
+Minimum: `python -m compileall -q backend simulators scripts` + smoke `/health`, CRUD device, preview JSON, ingest JSON/binary/CSV/key_value, MQTT/CoAP/TCP/UDP/WS, alerte simple+multi ack/resolve, monitoring multi-séries.
 
 ## Limites
-- Authentification/autorisation non implémentée (prototype local)
-- CoAP sans DTLS (sécurité transport à ajouter en production)
-- Pas de tests automatisés (vérifications manuelles uniquement)
-- Charge/performance non évaluées
-
-## Contexte
-Projet académique PFA : plateforme IoT générique, multiprotocole (MQTT/HTTP/CoAP), configurable.
+- Auth locale prototype (pas de RBAC). Pas DTLS CoAP / pas TLS MQTT forcé.
+- WebSocket sans auth forte (contrôle origine basique).
+- Evaluation alertes sur ingestion (pas job périodique de fraîcheur).
+- Pas de tests automatisés; charge non évaluée.

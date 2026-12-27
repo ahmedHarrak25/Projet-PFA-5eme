@@ -18,6 +18,7 @@
         <li class="nav-item"><a class="nav-link" href="/ui/devices.html">Appareils</a></li>
         <li class="nav-item"><a class="nav-link active" href="/ui/device-form.html">Ajouter un appareil</a></li>
         <li class="nav-item"><a class="nav-link" href="/ui/monitoring.html">Monitoring</a></li>
+        <li class="nav-item"><a class="nav-link" href="/ui/alert-rules.html">Règles</a></li>
         <li class="nav-item"><a class="nav-link" href="/ui/alerts.html">Alertes</a></li>
       </ul>
       <span id="health-badge" class="badge text-bg-secondary">Vérification...</span>
@@ -52,6 +53,9 @@
                 <option value="MQTT">MQTT</option>
                 <option value="HTTP">HTTP</option>
                 <option value="COAP">CoAP</option>
+                <option value="TCP">TCP</option>
+                <option value="UDP">UDP</option>
+                <option value="WEBSOCKET">WebSocket</option>
               </select>
             </div>
             <div class="col-md-6">
@@ -84,6 +88,54 @@
               <div class="form-text">Ressource CoAP (POST/PUT). Exemple complet: <code id="coap-example">coap://127.0.0.1:5683/iot/devices/{id}/telemetry</code></div>
             </div>
 
+            <div class="col-12 proto-fields d-none" id="tcp-fields">
+              <div class="alert alert-light border mb-0">
+                <div class="fw-semibold">TCP</div>
+                <div class="small text-muted">Le device envoie une trame: <code>[4 octets device_id big-endian][payload]</code>. Framing serveur: length_prefixed (par défaut), newline ou raw (voir .env).</div>
+              </div>
+            </div>
+            <div class="col-12 proto-fields d-none" id="udp-fields">
+              <div class="alert alert-light border mb-0">
+                <div class="fw-semibold">UDP</div>
+                <div class="small text-muted">Le device envoie un datagramme: <code>[4 octets device_id big-endian][payload]</code>.</div>
+              </div>
+            </div>
+            <div class="col-12 proto-fields d-none" id="ws-fields">
+              <div class="alert alert-light border mb-0">
+                <div class="fw-semibold">WebSocket</div>
+                <div class="small text-muted">URL: <code id="ws-example">ws://127.0.0.1:8000/api/v1/ingest/ws/{id}</code>. Envoyer payload texte/binaire; serveur répond un ACK JSON.</div>
+              </div>
+            </div>
+
+            <hr class="my-2">
+            <div class="col-md-4">
+              <label class="form-label">Format message *</label>
+              <select class="form-select" id="message_format">
+                <option value="json">JSON</option>
+                <option value="binary">Binary</option>
+                <option value="csv">CSV</option>
+                <option value="key_value">Key-Value</option>
+              </select>
+              <div class="form-text">JSON sans mapping = mode legacy compatible.</div>
+            </div>
+            <div class="col-md-8">
+              <label class="form-label">Mapping (JSON)</label>
+              <textarea class="form-control font-monospace" id="mapping_spec" rows="8" placeholder='{"version":1,"mode":"single","fields":{"metric":"/metric","value":"/value"}}'></textarea>
+              <div class="form-text">Laisser vide pour JSON legacy. Voir exemples dans docs.</div>
+            </div>
+            <div class="col-12">
+              <label class="form-label">Exemple de payload (aperçu)</label>
+              <textarea class="form-control font-monospace" id="sample_payload" rows="4" placeholder='{"sensor":{"name":"fuel_consumption","reading":2.4,"unit":"L/h"},"time":"2026-12-27T10:00:00Z"}'></textarea>
+              <div class="form-text">Pour binary, saisir hex (ex: 00 00 00 01 01 2C).</div>
+            </div>
+            <div class="col-12 d-flex gap-2">
+              <button class="btn btn-outline-primary" type="button" id="preview-btn">Aperçu mapping</button>
+              <span class="small-muted align-self-center">Aucun enregistrement en base.</span>
+            </div>
+            <div class="col-12">
+              <pre id="preview-result" class="bg-light border rounded p-2 small mb-0" style="min-height:48px; white-space:pre-wrap;"></pre>
+            </div>
+
             <div class="col-12">
               <button class="btn btn-primary" type="submit" id="submit-btn">Enregistrer</button>
               <a class="btn btn-light" href="/ui/devices.html">Annuler</a>
@@ -107,64 +159,15 @@ const deviceId = params.get('id'); // null = mode création
 function updateProtocolFields() {
   const proto = document.getElementById('protocol').value;
   document.querySelectorAll('.proto-fields').forEach(el => el.classList.add('d-none'));
-  if (proto === 'MQTT') document.getElementById('mqtt-fields').classList.remove('d-none');
-  if (proto === 'HTTP') document.getElementById('http-fields').classList.remove('d-none');
-  if (proto === 'COAP') document.getElementById('coap-fields').classList.remove('d-none');
-}
-document.getElementById('protocol').addEventListener('change', updateProtocolFields);
+  document.getElementById('http-fields').classList.toggle('d-none', proto !== 'HTTP');
+  document.getElementById('mqtt-fields').classList.toggle('d-none', proto !== 'MQTT');
+  document.getElementById('coap-fields').classList.toggle('d-none', proto !== 'COAP');
+  const tcp=document.getElementById('tcp-fields'); if(tcp) tcp.classList.toggle('d-none', proto!=='TCP');
+  const udp=document.getElementById('udp-fields'); if(udp) udp.classList.toggle('d-none', proto!=='UDP');
+  const ws=document.getElementById('ws-fields'); if(ws) ws.classList.toggle('d-none', proto!=='WEBSOCKET');
 
-// En mode modification : pré-remplit le formulaire avec l'appareil existant
-async function loadDevice() {
-  if (!deviceId) { updateProtocolFields(); return; }
-  document.getElementById('form-title').textContent = `Modifier l'appareil #${deviceId}`;
-  const d = await apiFetch(`/devices/${deviceId}`);
-  document.getElementById('name').value = d.name || '';
-  document.getElementById('device_type').value = d.device_type || '';
-  document.getElementById('protocol').value = d.protocol || 'MQTT';
-  document.getElementById('is_active').value = String(!!d.is_active);
-  document.getElementById('description').value = d.description || '';
-  document.getElementById('mqtt_topic').value = d.mqtt_topic || '';
-  document.getElementById('http_endpoint_hint').value = d.http_endpoint_hint || '';
-  document.getElementById('coap_resource').value = d.coap_resource || '';
-  updateProtocolFields();
-}
+  const id = deviceId || '{id}';
+  document.getElementById('http-example').textContent = `${location.origin}/api/v1/ingest/http/${id}`;
+  document.getElementById('coap-example').textContent = `coap://127.0.0.1:5683/iot/devices/${id}/telemetry`;
+  const wsEx=document.getElementById('ws-example'); if(wsEx) wsEx.textContent = `ws://${location.hostname || '127.0.0.1'}:${location.port || '8000'}/api/v1/ingest/ws/${id}`;
 
-// Envoi du formulaire : POST (création) ou PUT (modification)
-document.getElementById('device-form').addEventListener('submit', async (e) => {
-  e.preventDefault(); // empêche le rechargement de la page
-  const proto = document.getElementById('protocol').value;
-  const body = {
-    name: document.getElementById('name').value.trim(),
-    device_type: document.getElementById('device_type').value.trim(),
-    protocol: proto,
-    is_active: document.getElementById('is_active').value === 'true',
-    description: document.getElementById('description').value.trim() || null,
-    mqtt_topic: document.getElementById('mqtt_topic').value.trim() || null,
-    http_endpoint_hint: document.getElementById('http_endpoint_hint').value.trim() || null,
-    coap_resource: document.getElementById('coap_resource').value.trim() || null,
-  };
-  // client-side minimal validation
-  // (première vérification dans le navigateur ; le backend revérifie toujours)
-  if (!body.name || !body.device_type) return showAlert('msg', 'Nom et type sont requis.');
-  if (proto === 'MQTT' && !body.mqtt_topic) return showAlert('msg', 'Le topic MQTT est requis.');
-  if (proto === 'COAP' && !body.coap_resource) return showAlert('msg', 'La ressource CoAP est requise.');
-
-  try {
-    if (deviceId) {
-      await apiFetch(`/devices/${deviceId}`, { method: 'PUT', body: JSON.stringify(body) });
-      showAlert('msg', 'Appareil mis à jour.', 'success');
-    } else {
-      const created = await apiFetch('/devices', { method: 'POST', body: JSON.stringify(body) });
-      showAlert('msg', `Appareil créé (id=${created.id}).`, 'success');
-      setTimeout(() => window.location.href = '/ui/devices.html', 700);
-    }
-  } catch (err) {
-    showAlert('msg', err.message);
-  }
-});
-
-loadHealthBadge();
-loadDevice().catch(e => showAlert('msg', e.message));
-</script>
-</body>
-</html>

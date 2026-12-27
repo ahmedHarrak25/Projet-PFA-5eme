@@ -1,18 +1,74 @@
-# Vérifications manuelles indispensables
+# Vérifications manuelles (obligatoires)
 
-Aucun test automatisé. Ces vérifications servent à confirmer que l'application démarre et que les flux principaux fonctionnent.
+Pas de tests automatisés. Résultats ci-dessous = vérifications réellement exécutées dans cet environnement (smoke local) + checks LAN à exécuter sur le réseau cible.
 
-## Checklist
+## 0) Compilation / imports
+Commande:
+```powershell
+$env:PYTHONIOENCODING='utf-8'
+python -m compileall -q backend simulators scripts
+```
+Résultat observé: **PASS** (`COMPILEALL_OK`).
 
-| ID | Objectif | Préconditions | Étapes | Résultat attendu | Résultat observé | Statut | Preuve |
-|---|---|---|---|---|---|---|---|
-| MANUAL-START-001 | Backend démarre | deps installées | Import app + TestClient `GET /health` (et démarrage lifespan) | JSON `status=ok` | `/health` a retourné 200 `{"status":"ok","mqtt":{"enabled":true,"connected":false},"coap":{"enabled":true,"running":true}}` (via TestClient/lifespan). CoAP serveur démarré sur 127.0.0.1:5683. | PASS | Sortie console smoke (2026-12-09) |
-| MANUAL-UI-001 | Frontend se charge | Backend lancé | Ouvrir `http://127.0.0.1:8000/` | Dashboard affiché sans erreur bloquante | Non exécuté dans navigateur réel dans cet environnement (UI servie par FastAPI `/ui`, fichiers présents). | BLOCKED | À faire en local (navigateur) |
-| MANUAL-HTTP-001 | Ingestion HTTP bout en bout | Backend lancé, device HTTP seedé (id=2) | POST `/api/v1/ingest/http/2` avec `{"temperature":25.5,"humidity":60,...}` | Réponse succès + mesure visible API | Réponse 200 `{"status":"success","accepted_measurements":2,...}` puis mesures visibles via `/api/v1/measurements` et dashboard (`total_measurements=2, by_protocol={'HTTP':2}`). | PASS | Sortie console smoke (2026-12-09) |
-| MANUAL-MQTT-001 | Ingestion MQTT bout en bout | Mosquitto + backend lancés, device MQTT seedé (id=1) | Publier sur `iot/devices/1/telemetry` | Mesure visible API/Monitoring | Non exécuté contre un broker Mosquitto réel dans cet environnement (code MQTT + simulateur présents; client démarre sans crash). | BLOCKED | À faire avec Mosquitto local |
-| MANUAL-COAP-001 | Ingestion CoAP bout en bout | Backend lancé (CoAP actif), device CoAP seedé (id=3) | POST CoAP vers `coap://127.0.0.1:5683/iot/devices/3/telemetry` | Réponse CoAP succès + mesure visible API | Réponse `2.01 Created` payload `{"status":"success","device_id":3,"accepted_measurements":2}` ; mesures COAP confirmées en DB (`co2`, `temperature`). | PASS | Sortie console smoke_coap (2026-12-09) |
-| MANUAL-ALERT-001 | Alerte seuil | Backend + UI | Créer règle, dépasser seuil puis revenir normal | Alerte active puis résolue | Non exécuté manuellement bout en bout dans cet environnement. | BLOCKED | À faire en local |
+## 1) Démarrage backend / health / DB
+- Migration script:
+  - `python scripts/migrate_db.py --db sqlite:///./data/iot_platform.db --dry-run` -> **PASS** (DB déjà en v2, aucune modif).
+  - Smoke sur copie de DB legacy synthétique -> **PASS** (v1->v2, données conservées).
+- Démarrage app (smoke local, TestClient/FastAPI lifespan) -> **PASS**.
+- `/health` local sur DB réelle (uvicorn port 8011) -> **PASS** (`status=ok`, devices existants retournés). Note: CoAP bind port 5683 en conflit sur la machine (`10048`) = environnement, pas régression code.
 
-## Notes d'exécution
-- Renseigner "Résultat observé", "Statut" (PASS/FAIL/BLOCKED) et "Preuve" (capture/log) après exécution réelle.
-- Ne pas marquer PASS sans exécution.
+## 2) Tranche 2 — formats/mapping/preview/ingestion
+Smoke TestClient (`DATABASE_URL` temporaire, MQTT/CoAP off): **PASS**
+- Création device JSON avec mapping -> 201.
+- `POST /api/v1/message-preview` JSON mapping -> `ok=true`, record normalisé.
+- `POST /api/v1/ingest/http/{id}` JSON mappé -> mesure stockée.
+- Preview/ingest invalid value -> rejeté (422 / ok=false).
+- Binary mapping (hex sample + octets bruts HTTP) preview+ingest -> **PASS**.
+- CSV mapping preview+ingest -> **PASS**.
+- key_value mapping preview+ingest -> **PASS**.
+- JSON legacy (device seed, sans mapping) -> **PASS**.
+
+## 3) Tranche 5 — TCP/UDP
+Smoke asyncio local (ports 19000/19001, DB temporaire): **PASS**
+- TCP length-prefixed (`[4B device_id][payload JSON]`) -> ACK `status=ok`, mesure stockée.
+- UDP datagramme (`[4B device_id][payload JSON]`) -> mesure stockée.
+- Note: warning fermeture client TCP après ACK observé (non bloquant pour ingestion).
+
+## 4) Tranche 6 — WebSocket
+Smoke TestClient websocket (`/api/v1/ingest/ws/{id}`): **PASS**
+- Envoi JSON texte -> ACK JSON `accepted_measurements=1`.
+- Mesure stockée en DB.
+
+## 5) Tranche 7 — Alertes multi-capteurs
+Smoke TestClient: **PASS**
+- Règle `all` sur 2 devices/métriques (`vehicle_speed <= 0.5` AND `fuel_consumption > 1.0`, `max_age_seconds=30`).
+- Ingestion speed=0.2 puis fuel=2.4 -> alerte active créée avec `trigger_snapshot`.
+- Ingestion speed=20 -> alerte résolue.
+
+## 6) Tranche 9 — Monitoring multi-séries
+Smoke TestClient: **PASS**
+- `GET /api/v1/devices/{id}/metrics` -> retourne métriques connues.
+- `POST /api/v1/measurements/series` -> retourne 2 séries avec points/unités.
+
+## 7) À vérifier manuellement (réseau réel / UI navigateur)
+Non exécuté ici (à faire sur poste LAN):
+- UI `/ui` : CRUD devices, preview mapping, page Règles/Alertes, monitoring multi-séries (line/bar/area/scatter), auto-refresh.
+- MQTT réel avec Mosquitto + `simulators/mqtt_device.py`.
+- CoAP réel sur port libre + `simulators/coap_device.py`.
+- TCP/UDP réels avec `TCP_ENABLED=true` / `UDP_ENABLED=true` + simulateurs.
+- WS réel via navigateur/simulateur `websockets`.
+- 2 machines LAN (backend + device) avec bind `0.0.0.0` et IP advertise.
+
+## 8) Commandes utiles (reproductibles)
+```powershell
+# backend
+uvicorn backend.app.main:app --reload --host 0.0.0.0 --port 8000
+
+# simulateurs
+python simulators/http_device.py --host 127.0.0.1 --port 8000 --device-id 2 --count 1
+python simulators/mqtt_device.py --host 127.0.0.1 --port 1883 --topic iot/devices/1/telemetry --count 1
+python simulators/coap_device.py --host 127.0.0.1 --port 5683 --device-id 3 --count 1
+python simulators/tcp_device.py --host 127.0.0.1 --port 9000 --device-id <id> --count 1
+python simulators/udp_device.py --host 127.0.0.1 --port 9001 --device-id <id> --count 1
+python simulators/websocket_device.py --url ws://127.0.0.1:8000/api/v1/ingest/ws/<id> --count 1
+```
