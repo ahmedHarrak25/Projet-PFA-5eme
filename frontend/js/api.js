@@ -76,7 +76,8 @@ function fmtDate(iso) {
 // Petite étiquette colorée selon le protocole (couleurs définies dans styles.css)
 function protoBadge(proto) {
   const p = (proto || "").toUpperCase();
-  const cls = p === "MQTT" ? "badge-proto-MQTT" : p === "HTTP" ? "badge-proto-HTTP" : "badge-proto-COAP";
+  const known = ["MQTT", "HTTP", "COAP", "TCP", "UDP", "WEBSOCKET"];
+  const cls = known.includes(p) ? `badge-proto-${p}` : "text-bg-secondary";
   return `<span class="badge ${cls}">${esc(p)}</span>`;
 }
 

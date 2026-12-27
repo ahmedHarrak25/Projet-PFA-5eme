@@ -119,7 +119,8 @@ async function loadSeriesData() {
         yAxisID = unitAxes[unit];
       }
       const color = COLORS[i % COLORS.length];
-      const points = (s.points || []).map(p => ({ x: p.t, y: p.v }));
+      // parsing:false => Chart.js attend des nombres : on convertit la date en millisecondes
+      const points = (s.points || []).map(p => ({ x: new Date(p.t).getTime(), y: p.v }));
       return {
         label: s.label + (unit ? ` (${unit})` : ''),
         data: points,
