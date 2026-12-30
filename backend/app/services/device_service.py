@@ -135,5 +135,8 @@ def update_device(db: Session, device: Device, payload: DeviceUpdate) -> Device:
 
 def delete_device(db: Session, device: Device) -> None:
     """Supprime l'appareil (ses mesures, règles et alertes sont supprimées avec lui)."""
+    from sqlalchemy import delete
+    from backend.app.db.models import UserDeviceGrant
+    db.execute(delete(UserDeviceGrant).where(UserDeviceGrant.device_id == device.id))
     db.delete(device)
     db.commit()

@@ -6,49 +6,41 @@
   <title>IoT Platform - Appareil</title>
   <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
   <link href="/ui/css/styles.css" rel="stylesheet">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%230e7490'/%3E%3Ccircle cx='16' cy='16' r='7' fill='none' stroke='%23fff' stroke-width='3' stroke-dasharray='30 14' transform='rotate(-45 16 16)'/%3E%3C/svg%3E">
 </head>
 <body>
-<nav class="navbar navbar-expand-lg navbar-dark bg-dark">
-  <div class="container-fluid">
-    <a class="navbar-brand" href="/ui/index.html">Plateforme IoT</a>
-    <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#nav"><span class="navbar-toggler-icon"></span></button>
-    <div class="collapse navbar-collapse" id="nav">
-      <ul class="navbar-nav me-auto mb-2 mb-lg-0">
-        <li class="nav-item"><a class="nav-link" href="/ui/index.html">Dashboard</a></li>
-        <li class="nav-item"><a class="nav-link" href="/ui/devices.html">Appareils</a></li>
-        <li class="nav-item"><a class="nav-link active" href="/ui/device-form.html">Ajouter un appareil</a></li>
-        <li class="nav-item"><a class="nav-link" href="/ui/monitoring.html">Monitoring</a></li>
-        <li class="nav-item"><a class="nav-link" href="/ui/alert-rules.html">Règles</a></li>
-        <li class="nav-item"><a class="nav-link" href="/ui/alerts.html">Alertes</a></li>
-      </ul>
-      <span id="health-badge" class="badge text-bg-secondary">Vérification...</span>
-    </div>
-  </div>
-</nav>
-<main class="container py-4">
+<div id="app-nav"></div>
+
+<main id="main-content" class="page-shell">
   <div class="row justify-content-center">
-    <div class="col-lg-8">
-      <div class="d-flex justify-content-between align-items-center mb-3">
+    <div class="col-xl-9">
+      <header class="page-header">
         <div>
-          <h1 class="h3 mb-1" id="form-title">Ajouter un appareil</h1>
-          <div class="small-muted">Configuration dynamique selon le protocole (MQTT / HTTP / CoAP / TCP / UDP / WebSocket)</div>
+          <div class="eyebrow">Configuration appareil</div>
+          <h1 id="form-title">Ajouter un appareil</h1>
+          <p class="header-subtitle">Protocole, format de message et mapping dynamiques (MQTT / HTTP / CoAP / TCP / UDP / WebSocket)</p>
         </div>
-        <a href="/ui/devices.html" class="btn btn-outline-secondary">Retour</a>
-      </div>
-      <div id="msg"></div>
-      <div class="card">
-        <div class="card-body">
+        <a href="/ui/devices.html" class="btn btn-outline-secondary">Retour à la liste</a>
+      </header>
+
+      <div id="msg" aria-live="polite" aria-atomic="true"></div>
+      <section class="panel">
+        <div class="panel-header">
+          <h2 class="panel-title">Paramètres de l'appareil</h2>
+          <span class="panel-meta">* champs obligatoires</span>
+        </div>
+        <div class="panel-body">
           <form id="device-form" class="row g-3">
             <div class="col-md-6">
-              <label class="form-label">Nom *</label>
+              <label class="form-label" for="name">Nom *</label>
               <input class="form-control" id="name" required />
             </div>
             <div class="col-md-6">
-              <label class="form-label">Type d'appareil *</label>
+              <label class="form-label" for="device_type">Type d'appareil *</label>
               <input class="form-control" id="device_type" placeholder="ex: temperature_sensor" required />
             </div>
             <div class="col-md-6">
-              <label class="form-label">Protocole *</label>
+              <label class="form-label" for="protocol">Protocole *</label>
               <select class="form-select" id="protocol">
                 <option value="MQTT">MQTT</option>
                 <option value="HTTP">HTTP</option>
@@ -59,93 +51,96 @@
               </select>
             </div>
             <div class="col-md-6">
-              <label class="form-label">Statut</label>
+              <label class="form-label" for="is_active">Statut</label>
               <select class="form-select" id="is_active">
                 <option value="true">Actif</option>
                 <option value="false">Inactif</option>
               </select>
             </div>
             <div class="col-12">
-              <label class="form-label">Description</label>
+              <label class="form-label" for="description">Description</label>
               <textarea class="form-control" id="description" rows="2"></textarea>
             </div>
 
+            <h3 class="col-12 divider-label">Paramètres du protocole</h3>
+
             <div class="col-12 proto-fields" id="mqtt-fields">
-              <label class="form-label">Topic MQTT *</label>
-              <input class="form-control" id="mqtt_topic" placeholder="ex: iot/devices/1/telemetry" />
-              <div class="form-text">Topic sur lequel le backend s'abonne pour recevoir les mesures (pris en compte immédiatement, sans redémarrage). Astuce : <code>iot/devices/{id}/telemetry</code> — <code>{id}</code> est remplacé automatiquement par le numéro de l'appareil.</div>
+              <label class="form-label" for="mqtt_topic">Topic MQTT *</label>
+              <input class="form-control" id="mqtt_topic" placeholder="ex: iot/devices/1/telemetry" aria-describedby="mqtt-hint" aria-required="true" />
+              <div id="mqtt-hint" class="form-text">Topic sur lequel le backend s'abonne pour recevoir les mesures (pris en compte immédiatement, sans redémarrage). Astuce : <code>iot/devices/{id}/telemetry</code> — <code>{id}</code> est remplacé automatiquement par le numéro de l'appareil.</div>
             </div>
 
             <div class="col-12 proto-fields d-none" id="http-fields">
-              <label class="form-label">Endpoint HTTP d'ingestion (info)</label>
-              <input class="form-control" id="http_endpoint_hint" placeholder="ex: /api/v1/ingest/http/2" />
-              <div class="form-text">L'appareil enverra un POST vers cet endpoint. Laisser vide pour générer automatiquement. Adresse complète : <code id="http-example">/api/v1/ingest/http/{id}</code></div>
+              <label class="form-label" for="http_endpoint_hint">Endpoint HTTP d'ingestion (info)</label>
+              <input class="form-control" id="http_endpoint_hint" placeholder="ex: /api/v1/ingest/http/2" aria-describedby="http-hint" />
+              <div id="http-hint" class="form-text">L'appareil enverra un POST vers cet endpoint. Laisser vide pour générer automatiquement. Adresse complète : <code id="http-example">/api/v1/ingest/http/{id}</code></div>
             </div>
 
             <div class="col-12 proto-fields d-none" id="coap-fields">
-              <label class="form-label">Ressource CoAP *</label>
-              <input class="form-control" id="coap_resource" placeholder="ex: /iot/devices/3/telemetry" />
-              <div class="form-text">Ressource CoAP (POST/PUT). Exemple complet: <code id="coap-example">coap://127.0.0.1:5683/iot/devices/{id}/telemetry</code></div>
+              <label class="form-label" for="coap_resource">Ressource CoAP *</label>
+              <input class="form-control" id="coap_resource" placeholder="ex: /iot/devices/3/telemetry" aria-describedby="coap-hint" aria-required="true" />
+              <div id="coap-hint" class="form-text">Ressource CoAP (POST/PUT). Exemple complet: <code id="coap-example">coap://127.0.0.1:5683/iot/devices/{id}/telemetry</code></div>
             </div>
 
             <div class="col-12 proto-fields d-none" id="tcp-fields">
-              <div class="alert alert-light border mb-0">
-                <div class="fw-semibold">TCP</div>
-                <div class="small text-muted">Le device envoie une trame: <code>[4 octets device_id big-endian][payload]</code>. Framing serveur: length_prefixed (par défaut), newline ou raw (voir .env).</div>
+              <div class="proto-note">
+                <div class="proto-note-title">TCP</div>
+                <div class="small-muted">Le device envoie une trame: <code>[4 octets device_id big-endian][payload]</code>. Framing serveur: length_prefixed (par défaut), newline ou raw (voir .env).</div>
               </div>
             </div>
             <div class="col-12 proto-fields d-none" id="udp-fields">
-              <div class="alert alert-light border mb-0">
-                <div class="fw-semibold">UDP</div>
-                <div class="small text-muted">Le device envoie un datagramme: <code>[4 octets device_id big-endian][payload]</code>.</div>
+              <div class="proto-note">
+                <div class="proto-note-title">UDP</div>
+                <div class="small-muted">Le device envoie un datagramme: <code>[4 octets device_id big-endian][payload]</code>.</div>
               </div>
             </div>
             <div class="col-12 proto-fields d-none" id="ws-fields">
-              <div class="alert alert-light border mb-0">
-                <div class="fw-semibold">WebSocket</div>
-                <div class="small text-muted">URL: <code id="ws-example">ws://127.0.0.1:8000/api/v1/ingest/ws/{id}</code>. Envoyer payload texte/binaire; serveur répond un ACK JSON.</div>
+              <div class="proto-note">
+                <div class="proto-note-title">WebSocket</div>
+                <div class="small-muted">URL: <code id="ws-example">ws://127.0.0.1:8000/api/v1/ingest/ws/{id}</code>. Envoyer payload texte/binaire; serveur répond un ACK JSON.</div>
               </div>
             </div>
 
-            <hr class="my-2">
+            <h3 class="col-12 form-section divider-label">Décodage &amp; mapping</h3>
             <div class="col-md-4">
-              <label class="form-label">Format message *</label>
-              <select class="form-select" id="message_format">
+              <label class="form-label" for="message_format">Format message *</label>
+              <select class="form-select" id="message_format" aria-describedby="format-hint">
                 <option value="json">JSON</option>
                 <option value="binary">Binary</option>
                 <option value="csv">CSV</option>
                 <option value="key_value">Key-Value</option>
               </select>
-              <div class="form-text">JSON sans mapping = mode legacy compatible.</div>
+              <div id="format-hint" class="form-text">JSON sans mapping = mode legacy compatible.</div>
             </div>
             <div class="col-md-8">
-              <label class="form-label">Mapping (JSON)</label>
-              <textarea class="form-control font-monospace" id="mapping_spec" rows="8" placeholder='{"version":1,"mode":"single","fields":{"metric":"/metric","value":"/value"}}'></textarea>
-              <div class="form-text">Laisser vide pour JSON legacy. Voir exemples dans docs.</div>
+              <label class="form-label" for="mapping_spec">Mapping (JSON)</label>
+              <textarea class="form-control font-monospace" id="mapping_spec" rows="8" placeholder='{"version":1,"mode":"single","fields":{"metric":"/metric","value":"/value"}}' aria-describedby="mapping-hint"></textarea>
+              <div id="mapping-hint" class="form-text">Laisser vide pour JSON legacy. Voir exemples dans docs.</div>
             </div>
             <div class="col-12">
-              <label class="form-label">Exemple de payload (aperçu)</label>
-              <textarea class="form-control font-monospace" id="sample_payload" rows="4" placeholder='{"sensor":{"name":"fuel_consumption","reading":2.4,"unit":"L/h"},"time":"2026-12-27T10:00:00Z"}'></textarea>
-              <div class="form-text">Pour binary, saisir hex (ex: 00 00 00 01 01 2C).</div>
+              <label class="form-label" for="sample_payload">Exemple de payload (aperçu)</label>
+              <textarea class="form-control font-monospace" id="sample_payload" rows="4" placeholder='{"sensor":{"name":"fuel_consumption","reading":2.4,"unit":"L/h"},"time":"2026-12-27T10:00:00Z"}' aria-describedby="sample-hint"></textarea>
+              <div id="sample-hint" class="form-text">Pour binary, saisir hex (ex: 00 00 00 01 01 2C).</div>
             </div>
-            <div class="col-12 d-flex gap-2">
+            <div class="col-12 d-flex align-items-center gap-2 flex-wrap">
               <button class="btn btn-outline-primary" type="button" id="preview-btn">Aperçu mapping</button>
-              <span class="small-muted align-self-center">Aucun enregistrement en base.</span>
+              <span class="small-muted">Aucun enregistrement en base.</span>
             </div>
             <div class="col-12">
-              <pre id="preview-result" class="bg-light border rounded p-2 small mb-0" style="min-height:48px; white-space:pre-wrap;"></pre>
+              <pre id="preview-result" class="code-output" aria-live="polite" aria-atomic="true"></pre>
             </div>
 
-            <div class="col-12">
+            <div class="col-12 form-section d-flex gap-2 flex-wrap">
               <button class="btn btn-primary" type="submit" id="submit-btn">Enregistrer</button>
               <a class="btn btn-light" href="/ui/devices.html">Annuler</a>
             </div>
           </form>
         </div>
-      </div>
+      </section>
     </div>
   </div>
 </main>
+
 <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
 <script src="/ui/js/api.js"></script>
 <script>
@@ -185,6 +180,10 @@ function readMappingSpec() {
 // sans rien enregistrer en base (POST /api/v1/message-preview)
 document.getElementById('preview-btn').addEventListener('click', async () => {
   const out = document.getElementById('preview-result');
+  const btn = document.getElementById('preview-btn');
+  out.classList.remove('is-error');
+  out.textContent = 'Décodage en cours...';
+  btn.disabled = true;
   try {
     const fmt = document.getElementById('message_format').value;
     const raw = document.getElementById('sample_payload').value;
@@ -196,7 +195,10 @@ document.getElementById('preview-btn').addEventListener('click', async () => {
     const res = await apiFetch('/message-preview', { method: 'POST', body: JSON.stringify(body) });
     out.textContent = JSON.stringify(res, null, 2);
   } catch (err) {
+    out.classList.add('is-error');
     out.textContent = 'Erreur : ' + err.message;
+  } finally {
+    btn.disabled = false;
   }
 });
 
@@ -204,7 +206,9 @@ document.getElementById('preview-btn').addEventListener('click', async () => {
 async function loadDevice() {
   if (!deviceId) { updateProtocolFields(); return; }
   document.getElementById('form-title').textContent = `Modifier l'appareil #${deviceId}`;
+  document.getElementById('msg').innerHTML = '<div class="alert alert-info" role="status">Chargement de la configuration...</div>';
   const d = await apiFetch(`/devices/${deviceId}`);
+  document.getElementById('msg').innerHTML = '';
   document.getElementById('name').value = d.name || '';
   document.getElementById('device_type').value = d.device_type || '';
   document.getElementById('protocol').value = d.protocol || 'MQTT';
@@ -223,7 +227,14 @@ document.getElementById('device-form').addEventListener('submit', async (e) => {
   e.preventDefault(); // empêche le rechargement de la page
   const proto = document.getElementById('protocol').value;
   let mapping;
-  try { mapping = readMappingSpec(); } catch (err) { return showAlert('msg', err.message); }
+  try { mapping = readMappingSpec(); }
+  catch (err) {
+    showAlert('msg', err.message);
+    const field = document.getElementById('mapping_spec');
+    field.setAttribute('aria-invalid', 'true');
+    field.focus();
+    return;
+  }
   const body = {
     name: document.getElementById('name').value.trim(),
     device_type: document.getElementById('device_type').value.trim(),
@@ -237,10 +248,18 @@ document.getElementById('device-form').addEventListener('submit', async (e) => {
     mapping_spec: mapping,
   };
   // première vérification dans le navigateur ; le backend revérifie toujours
-  if (!body.name || !body.device_type) return showAlert('msg', 'Nom et type sont requis.');
-  if (proto === 'MQTT' && !body.mqtt_topic) return showAlert('msg', 'Le topic MQTT est requis.');
-  if (body.message_format !== 'json' && !body.mapping_spec) return showAlert('msg', 'Un mapping est requis pour ce format de message.');
+  const fieldError = (message, id) => {
+    showAlert('msg', message);
+    const field = document.getElementById(id);
+    if (field) { field.setAttribute('aria-invalid', 'true'); field.focus(); }
+  };
+  ['name', 'device_type', 'mqtt_topic', 'mapping_spec'].forEach(id => document.getElementById(id).removeAttribute('aria-invalid'));
+  if (!body.name || !body.device_type) return fieldError('Nom et type sont requis.', body.name ? 'device_type' : 'name');
+  if (proto === 'MQTT' && !body.mqtt_topic) return fieldError('Le topic MQTT est requis.', 'mqtt_topic');
+  if (body.message_format !== 'json' && !body.mapping_spec) return fieldError('Un mapping est requis pour ce format de message.', 'mapping_spec');
 
+  const btn = document.getElementById('submit-btn');
+  btn.disabled = true;
   try {
     if (deviceId) {
       await apiFetch(`/devices/${deviceId}`, { method: 'PUT', body: JSON.stringify(body) });
@@ -252,6 +271,8 @@ document.getElementById('device-form').addEventListener('submit', async (e) => {
     }
   } catch (err) {
     showAlert('msg', err.message);
+  } finally {
+    btn.disabled = false;
   }
 });
 
@@ -260,4 +281,3 @@ loadDevice().catch(e => showAlert('msg', e.message));
 </script>
 </body>
 </html>
-

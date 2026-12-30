@@ -13,7 +13,7 @@ import logging
 from contextlib import asynccontextmanager
 from pathlib import Path
 
-from fastapi import FastAPI
+from fastapi import FastAPI, Depends
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.staticfiles import StaticFiles
 from fastapi.responses import FileResponse
@@ -23,7 +23,8 @@ from backend.app.core.logging_config import setup_logging
 from backend.app.db.database import Base, engine, SessionLocal
 from backend.app.db.models import Device  # noqa: F401  (import nécessaire pour que la table soit connue)
 from backend.app.db.migrations import run_migrations_safe
-from backend.app.api.routes import devices, ingestion, measurements, alerts, dashboard, message_preview, websocket_ingestion
+from backend.app.api.routes import devices, ingestion, measurements, alerts, dashboard, message_preview, websocket_ingestion, auth
+from backend.app.services.auth_service import admin_user
 from backend.app.services.mqtt_manager import mqtt_manager
 from backend.app.services.coap_server import coap_manager
 from backend.app.services.tcp_server import tcp_manager
@@ -119,12 +120,13 @@ app.add_middleware(
 
 # Branchement des routes de l'API, toutes préfixées par /api/v1
 api_prefix = settings.api_prefix
-app.include_router(devices.router, prefix=api_prefix)       # /api/v1/devices
+app.include_router(auth.router, prefix=api_prefix)
+app.include_router(devices.router, prefix=api_prefix, dependencies=[Depends(admin_user)])
 app.include_router(ingestion.router, prefix=api_prefix)     # /api/v1/ingest/http/{id}
-app.include_router(message_preview.router, prefix=api_prefix)  # /api/v1/message-preview
+app.include_router(message_preview.router, prefix=api_prefix, dependencies=[Depends(admin_user)])
 app.include_router(measurements.router, prefix=api_prefix)  # /api/v1/measurements
-app.include_router(alerts.router, prefix=api_prefix)        # /api/v1/alert-rules et /api/v1/alerts
-app.include_router(dashboard.router, prefix=api_prefix)     # /api/v1/dashboard/summary
+app.include_router(alerts.router, prefix=api_prefix, dependencies=[Depends(admin_user)])
+app.include_router(dashboard.router, prefix=api_prefix, dependencies=[Depends(admin_user)])
 app.include_router(websocket_ingestion.router, prefix=api_prefix)  # WS /api/v1/ingest/ws/{device_id}
 
 

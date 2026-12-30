@@ -1,0 +1,71 @@
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Utilisateurs — Plateforme IoT</title>
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
+  <link href="/ui/css/styles.css" rel="stylesheet">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%230e7490'/%3E%3Ccircle cx='16' cy='16' r='7' fill='none' stroke='%23fff' stroke-width='3' stroke-dasharray='30 14' transform='rotate(-45 16 16)'/%3E%3C/svg%3E">
+</head>
+<body>
+<div id="app-nav"></div>
+
+<main id="main-content" class="page-shell">
+  <header class="page-header">
+    <div>
+      <div class="eyebrow">Administration</div>
+      <h1>Gestion des utilisateurs</h1>
+      <p class="header-subtitle">Attribuez les appareils dont chaque utilisateur peut consulter les mesures</p>
+    </div>
+  </header>
+
+  <div id="msg" aria-live="polite" aria-atomic="true"></div>
+
+  <div class="row g-3">
+    <div class="col-lg-5">
+      <section class="panel">
+        <div class="panel-header">
+          <h2 class="panel-title" id="form-title">Créer un utilisateur</h2>
+          <span class="panel-meta">Rôle utilisateur</span>
+        </div>
+        <div class="panel-body">
+          <form id="user-form">
+            <label class="form-label" for="new-name">Identifiant</label>
+            <input id="new-name" class="form-control mb-3" required minlength="3">
+            <label class="form-label" for="new-password">Mot de passe (12 caractères minimum)</label>
+            <input id="new-password" class="form-control mb-3" type="password" autocomplete="new-password" minlength="12" aria-describedby="password-hint">
+            <div id="password-hint" class="visually-hidden">Laissez vide lors de la modification d'un compte pour conserver le mot de passe actuel.</div>
+            <label class="form-label" for="grants">Appareils autorisés</label>
+            <select id="grants" class="form-select grant-list" multiple size="6" aria-describedby="grants-hint"></select>
+            <div id="grants-hint" class="form-text mb-3">Sélectionnez un ou plusieurs appareils. Maintenez Ctrl (ou Cmd) pour en ajouter, puis utilisez les flèches haut et bas.</div>
+            <label class="form-check mb-3" id="active-label" hidden>
+              <input class="form-check-input" id="active" type="checkbox" checked> Compte actif
+            </label>
+            <div class="d-flex gap-2">
+              <button class="btn btn-primary" type="submit">Enregistrer</button>
+              <button class="btn btn-outline-secondary" id="cancel" type="button" hidden>Annuler</button>
+            </div>
+          </form>
+        </div>
+      </section>
+    </div>
+    <div class="col-lg-7">
+      <section class="panel h-100">
+        <div class="panel-header">
+          <h2 class="panel-title">Comptes enregistrés</h2>
+          <span class="panel-meta" id="users-count"></span>
+        </div>
+        <div class="panel-body flush">
+          <div id="users" class="state-loading" role="status" aria-live="polite" aria-busy="true">Chargement...</div>
+        </div>
+      </section>
+    </div>
+  </div>
+</main>
+
+<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+<script src="/ui/js/api.js"></script>
+<script src="/ui/js/users.js"></script>
+</body>
+</html>

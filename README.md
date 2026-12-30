@@ -102,7 +102,8 @@ Voir `docs/manual-checks.md`. Pas de tests automatisés.
 Minimum: `python -m compileall -q backend simulators scripts` + smoke `/health`, CRUD device, preview JSON, ingest JSON/binary/CSV/key_value, MQTT/CoAP/TCP/UDP/WS, alerte simple+multi ack/resolve, monitoring multi-séries.
 
 ## Limites
-- Auth locale prototype (pas de RBAC). Pas DTLS CoAP / pas TLS MQTT forcé.
+- Authentification des utilisateurs et droits de lecture par appareil. Voir [la configuration des comptes](docs/authentication.md).
+- Pas DTLS CoAP / pas TLS MQTT forcé.
 - WebSocket sans auth forte (contrôle origine basique).
 - Evaluation alertes sur ingestion (pas job périodique de fraîcheur).
 - Pas de tests automatisés; charge non évaluée.

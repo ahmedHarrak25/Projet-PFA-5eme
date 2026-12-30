@@ -6,61 +6,57 @@
   <title>IoT Platform - Monitoring</title>
   <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
   <link href="/ui/css/styles.css" rel="stylesheet">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%230e7490'/%3E%3Ccircle cx='16' cy='16' r='7' fill='none' stroke='%23fff' stroke-width='3' stroke-dasharray='30 14' transform='rotate(-45 16 16)'/%3E%3C/svg%3E">
 </head>
 <body>
-<nav class="navbar navbar-expand-lg navbar-dark bg-dark">
-  <div class="container-fluid">
-    <a class="navbar-brand" href="/ui/index.html">Plateforme IoT</a>
-    <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#nav"><span class="navbar-toggler-icon"></span></button>
-    <div class="collapse navbar-collapse" id="nav">
-      <ul class="navbar-nav me-auto mb-2 mb-lg-0">
-        <li class="nav-item"><a class="nav-link" href="/ui/index.html">Dashboard</a></li>
-        <li class="nav-item"><a class="nav-link" href="/ui/devices.html">Appareils</a></li>
-        <li class="nav-item"><a class="nav-link" href="/ui/device-form.html">Ajouter un appareil</a></li>
-        <li class="nav-item"><a class="nav-link active" href="/ui/monitoring.html">Monitoring</a></li>
-        <li class="nav-item"><a class="nav-link" href="/ui/alert-rules.html">Règles</a></li>
-        <li class="nav-item"><a class="nav-link" href="/ui/alerts.html">Alertes</a></li>
-      </ul>
-      <span id="health-badge" class="badge text-bg-secondary">Vérification...</span>
-    </div>
-  </div>
-</nav>
-<main class="container py-4">
-  <div class="d-flex justify-content-between align-items-center mb-3">
+<div id="app-nav"></div>
+
+<main id="main-content" class="page-shell">
+  <header class="page-header">
     <div>
-      <h1 class="h3 mb-1">Monitoring</h1>
-      <div class="small-muted">Multi-séries (device + métrique), types de graphe, axes séparés par unité.</div>
+      <div class="eyebrow">Télémétrie</div>
+      <h1>Monitoring</h1>
+      <p class="header-subtitle">Multi-séries (appareil + métrique), types de graphe, axes séparés par unité</p>
     </div>
-    <div class="d-flex align-items-center gap-3">
-      <div class="form-check form-switch mb-0"><input class="form-check-input" type="checkbox" id="auto-refresh" checked><label class="form-check-label small" for="auto-refresh">Auto (5 s)</label></div>
+    <div class="header-actions">
+      <label class="refresh-toggle" for="auto-refresh">
+        <input class="form-check-input" type="checkbox" id="auto-refresh" checked>
+        <span>Auto (5 s)</span>
+      </label>
       <button class="btn btn-outline-primary btn-sm" id="refresh-btn">Rafraîchir</button>
     </div>
-  </div>
-  <div id="msg"></div>
+  </header>
 
-  <div class="card mb-3">
-    <div class="card-body">
-      <div class="row g-2 align-items-end">
+  <div id="msg" aria-live="polite" aria-atomic="true"></div>
+
+  <section class="panel mb-3">
+    <div class="panel-header">
+      <h2 class="panel-title">Séries &amp; filtres</h2>
+      <span class="panel-meta">Ajoutez un ou plusieurs couples appareil / métrique</span>
+    </div>
+    <div class="panel-body">
+      <div class="filter-grid">
         <div class="col-md-4">
-          <label class="form-label">Appareil</label>
+          <label class="form-label" for="deviceSelect">Appareil</label>
           <select id="deviceSelect" class="form-select"></select>
         </div>
         <div class="col-md-3">
-          <label class="form-label">Métrique</label>
+          <label class="form-label" for="metricSelect">Métrique</label>
           <select id="metricSelect" class="form-select mb-1"></select>
+          <label class="visually-hidden" for="metricManual">Saisir une métrique manuellement</label>
           <input id="metricManual" class="form-control form-control-sm" placeholder="ou saisir métrique..." />
         </div>
         <div class="col-md-2">
-          <label class="form-label">Type graphe</label>
+          <label class="form-label" for="chartType">Type de graphe</label>
           <select id="chartType" class="form-select">
-            <option value="line">line</option>
-            <option value="bar">bar</option>
-            <option value="area">area</option>
-            <option value="scatter">scatter</option>
+            <option value="line">Ligne</option>
+            <option value="bar">Barres</option>
+            <option value="area">Aire</option>
+            <option value="scatter">Nuage</option>
           </select>
         </div>
         <div class="col-md-1">
-          <label class="form-label">Limite</label>
+          <label class="form-label" for="limitSelect">Limite</label>
           <select id="limitSelect" class="form-select"><option>50</option><option selected>100</option><option>200</option><option>500</option></select>
         </div>
         <div class="col-md-2 d-grid">
@@ -68,7 +64,7 @@
         </div>
 
         <div class="col-md-3">
-          <label class="form-label">Période rapide</label>
+          <label class="form-label" for="rangeFilter">Période rapide</label>
           <select id="rangeFilter" class="form-select">
             <option value="">Toute la période</option>
             <option value="15">15 min</option>
@@ -78,50 +74,65 @@
           </select>
         </div>
         <div class="col-md-3">
-          <label class="form-label">Du</label>
+          <label class="form-label" for="startFilter">Du</label>
           <input id="startFilter" type="datetime-local" class="form-control" />
         </div>
         <div class="col-md-3">
-          <label class="form-label">Au</label>
+          <label class="form-label" for="endFilter">Au</label>
           <input id="endFilter" type="datetime-local" class="form-control" />
         </div>
-        <div class="col-md-3 d-flex gap-2">
+        <div class="col-md-3 filter-actions">
           <button class="btn btn-outline-secondary flex-fill" id="reset-btn">Réinitialiser</button>
           <button class="btn btn-outline-danger flex-fill" id="clear-series-btn">Vider séries</button>
         </div>
       </div>
-      <div class="mt-3">
-        <div class="small-muted mb-1">Séries sélectionnées (cliquez pour retirer) :</div>
-        <div id="series-chips" class="d-flex flex-wrap gap-2"></div>
+      <div class="mt-3 pt-3" style="border-top:1px solid var(--border)">
+        <div class="small-muted mb-2" id="series-label">Séries sélectionnées (activez un bouton pour retirer la série)</div>
+        <div id="series-chips" class="d-flex flex-wrap gap-2" role="group" aria-labelledby="series-label"><span class="small-muted">Chargement...</span></div>
       </div>
     </div>
-  </div>
+  </section>
 
   <div class="row g-3">
     <div class="col-lg-7">
-      <div class="card h-100">
-        <div class="card-header bg-white"><strong>Graphique</strong> <span class="small-muted" id="chart-meta"></span></div>
-        <div class="card-body">
-          <canvas id="chart" height="220"></canvas>
-          <div class="small-muted mt-2" id="chart-empty"></div>
+      <section class="panel h-100">
+        <div class="panel-header">
+          <h2 class="panel-title">Graphique</h2>
+          <span class="panel-meta" id="chart-meta"></span>
         </div>
-      </div>
+        <div class="panel-body">
+          <div class="chart-frame">
+            <canvas id="chart" height="220" role="img" aria-label="Graphique des séries de mesures"
+                    aria-describedby="chart-empty chart-data-caption">Graphique des séries de mesures.</canvas>
+          </div>
+          <div id="chart-empty" class="chart-caption" role="status" aria-live="polite">Chargement...</div>
+          <table id="chart-data-table" class="visually-hidden">
+            <caption id="chart-data-caption">Données des séries affichées sur le graphique</caption>
+            <thead><tr><th scope="col">Temps</th><th scope="col">Série</th><th scope="col">Valeur</th><th scope="col">Unité</th></tr></thead>
+            <tbody id="chart-data-body"></tbody>
+          </table>
+        </div>
+      </section>
     </div>
     <div class="col-lg-5">
-      <div class="card h-100">
-        <div class="card-header bg-white"><strong>Derniers points (séries)</strong></div>
-        <div class="card-body p-0">
-          <div class="table-responsive" style="max-height:420px; overflow:auto;">
-            <table class="table table-sm mb-0">
-              <thead class="table-light"><tr><th>Temps</th><th>Série</th><th>Valeur</th></tr></thead>
-              <tbody id="tbody"><tr><td colspan="3" class="text-center p-3 text-muted">Aucune série.</td></tr></tbody>
+      <section class="panel h-100">
+        <div class="panel-header">
+          <h2 class="panel-title">Derniers points (séries)</h2>
+          <span class="panel-meta">20 points max / série</span>
+        </div>
+        <div class="panel-body flush">
+          <div class="table-wrap" style="max-height:420px; overflow:auto;">
+            <table class="table table-sm align-middle">
+              <thead><tr><th scope="col">Temps</th><th scope="col">Série</th><th scope="col" class="cell-num">Valeur</th></tr></thead>
+              <tbody id="tbody"><tr><td colspan="3" class="state-loading" aria-live="polite"><span class="skeleton" style="width:100px" aria-hidden="true"></span><span class="skeleton" style="width:120px" aria-hidden="true"></span><span class="ms-2">Chargement...</span></td></tr></tbody>
             </table>
           </div>
         </div>
-      </div>
+      </section>
     </div>
   </div>
 </main>
+
 <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/chartjs-adapter-date-fns@3.0.0/dist/chartjs-adapter-date-fns.bundle.min.js"></script>

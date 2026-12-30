@@ -2,7 +2,7 @@ let chart = null;
 let devicesCache = [];
 let selectedSeries = []; // [{device_id, metric, label, unitHint}]
 
-const COLORS = ['#0d6efd', '#dc3545', '#198754', '#fd7e14', '#6f42c1', '#20c997', '#0dcaf0', '#6610f2'];
+const COLORS = ['#0e7490', '#c43737', '#126f4c', '#a8520d', '#7048a8', '#0f766e', '#2563a6', '#b83a7a'];
 
 function deviceLabel(id) {
   const d = devicesCache.find(x => x.id === id);
@@ -12,10 +12,10 @@ function deviceLabel(id) {
 function seriesKey(s) { return `${s.device_id}::${s.metric}`; }
 
 async function loadDevices() {
-  devicesCache = await apiFetch('/devices');
+  devicesCache = await apiFetch('/auth/devices');
   const sel = document.getElementById('deviceSelect');
   const prev = sel.value;
-  sel.innerHTML = devicesCache.map(d => `<option value="${d.id}">#${d.id} - ${esc(d.name)} (${esc(d.protocol)})</option>`).join('');
+  sel.innerHTML = devicesCache.map(d => `<option value="${d.id}">#${d.id} - ${esc(d.name)}</option>`).join('');
   if (prev && devicesCache.some(d => String(d.id) === prev)) sel.value = prev;
   await loadMetricsForSelectedDevice();
 }
@@ -26,7 +26,7 @@ async function loadMetricsForSelectedDevice() {
   metricSel.innerHTML = '<option value="">(chargement...)</option>';
   if (!deviceId) { metricSel.innerHTML = '<option value="">-</option>'; return; }
   try {
-    const data = await apiFetch(`/devices/${deviceId}/metrics`);
+    const data = await apiFetch(`/auth/devices/${deviceId}/metrics`);
     const metrics = data.metrics || [];
     if (!metrics.length) {
       metricSel.innerHTML = '<option value="">(aucune métrique connue)</option>';
@@ -41,16 +41,18 @@ async function loadMetricsForSelectedDevice() {
 function renderSeriesChips() {
   const root = document.getElementById('series-chips');
   if (!selectedSeries.length) {
-    root.innerHTML = '<span class="small-muted">Aucune série. Ajoutez-en une.</span>';
+    root.innerHTML = '<span class="small-muted">Aucune série sélectionnée. Choisissez un appareil et une métrique, puis cliquez sur « Ajouter série ».</span>';
     return;
   }
   root.innerHTML = selectedSeries.map((s, i) => `
-    <button type="button" class="btn btn-sm btn-outline-secondary" data-remove-series="${i}" title="Retirer">
-      <span style="display:inline-block;width:10px;height:10px;border-radius:50%;background:${COLORS[i % COLORS.length]};margin-right:6px"></span>
+    <button type="button" class="series-chip" data-remove-series="${i}" aria-label="Retirer la série ${esc(s.label)}">
+      <span class="series-dot" style="background:${COLORS[i % COLORS.length]}" aria-hidden="true"></span>
       ${esc(s.label)}
+      <span aria-hidden="true">&times;</span>
     </button>`).join('');
   root.querySelectorAll('[data-remove-series]').forEach(btn => btn.addEventListener('click', () => {
-    selectedSeries.splice(Number(btn.dataset.removeSeries), 1);
+    const removed = selectedSeries.splice(Number(btn.dataset.removeSeries), 1)[0];
+    announce(`Série retirée : ${removed.label}.`);
     renderSeriesChips();
     loadSeriesData();
   }));
@@ -74,8 +76,9 @@ function chartTypeValue() {
 async function loadSeriesData() {
   try {
     if (!selectedSeries.length) {
-      document.getElementById('tbody').innerHTML = '<tr><td colspan="3" class="text-center p-3 text-muted">Aucune série.</td></tr>';
+      document.getElementById('tbody').innerHTML = `<tr><td colspan="3">${emptyStateHtml('Aucune série', 'Ajoutez une série pour afficher les mesures.')}</td></tr>`;
       document.getElementById('chart-empty').textContent = 'Ajoutez au moins une série.';
+      document.getElementById('chart-data-body').innerHTML = '';
       document.getElementById('chart-meta').textContent = '';
       if (chart) { chart.destroy(); chart = null; }
       return;
@@ -100,8 +103,8 @@ async function loadSeriesData() {
     });
     rows.sort((a,b) => new Date(b.t) - new Date(a.t));
     document.getElementById('tbody').innerHTML = rows.slice(0, 100).map(r => `
-      <tr><td>${fmtDate(r.t)}</td><td>${esc(r.label)}</td><td>${esc(r.v)} ${esc(r.unit||'')}</td></tr>`).join('')
-      || '<tr><td colspan="3" class="text-center p-3 text-muted">Aucune donnée.</td></tr>';
+      <tr><td class="small-muted tabular">${fmtDate(r.t)}</td><td class="mono">${esc(r.label)}</td><td class="cell-num">${esc(r.v)} <span class="small-muted">${esc(r.unit||'')}</span></td></tr>`).join('')
+      || `<tr><td colspan="3">${emptyStateHtml('Aucune donnée', 'Aucune mesure sur la période sélectionnée.')}</td></tr>`;
 
     // chart
     const ct = chartTypeValue();
@@ -134,17 +137,25 @@ async function loadSeriesData() {
       };
     });
 
-    const scales = { x: { type: 'time', time: { tooltipFormat: 'yyyy-MM-dd HH:mm:ss' } } };
+    const scales = {
+      x: {
+        type: 'time',
+        time: { tooltipFormat: 'yyyy-MM-dd HH:mm:ss' },
+        grid: { color: '#edf1f4' },
+        ticks: { color: '#526572', font: { family: 'IBM Plex Mono', size: 10 } }
+      }
+    };
     Object.entries(unitAxes).forEach(([unit, axisId], idx) => {
       scales[axisId] = {
         type: 'linear',
         position: idx % 2 === 0 ? 'left' : 'right',
-        title: { display: true, text: unit },
-        grid: { drawOnChartArea: idx === 0 },
+        title: { display: true, text: unit, color: '#526572', font: { family: 'Inter', size: 11 } },
+        grid: { drawOnChartArea: idx === 0, color: '#edf1f4' },
+        ticks: { color: '#526572', font: { family: 'IBM Plex Mono', size: 10 } }
       };
     });
     if (!Object.keys(unitAxes).length) {
-      scales.y = { beginAtZero: false };
+      scales.y = { beginAtZero: false, grid: { color: '#edf1f4' }, ticks: { color: '#526572', font: { family: 'IBM Plex Mono', size: 10 } } };
     }
 
     const config = {
@@ -152,19 +163,40 @@ async function loadSeriesData() {
       data: { datasets },
       options: {
         responsive: true,
+        maintainAspectRatio: false,
         animation: false,
         parsing: false,
+        interaction: { mode: 'nearest', intersect: false },
         scales,
-        plugins: { legend: { display: true } }
+        plugins: {
+          legend: {
+            display: true,
+            position: 'bottom',
+            labels: { usePointStyle: true, boxWidth: 8, color: '#4b5e6c', font: { family: 'Inter', size: 11 } }
+          }
+        }
       }
     };
     if (chart) chart.destroy();
     chart = new Chart(document.getElementById('chart'), config);
     const nPoints = series.reduce((a,s)=>a + (s.points||[]).length, 0);
-    document.getElementById('chart-empty').textContent = nPoints ? `${series.length} série(s), ${nPoints} point(s).` : 'Aucune donnée pour les séries sélectionnées.';
+    const summary = series.map(s => {
+      const vals = (s.points || []).map(p => p.v).filter(v => Number.isFinite(Number(v)));
+      const range = vals.length ? `, min ${Math.min(...vals)}, max ${Math.max(...vals)}` : '';
+      return `${s.label}${s.unit ? ` (${s.unit})` : ''} : ${vals.length} point(s)${range}`;
+    }).join(' · ');
+    document.getElementById('chart-empty').textContent = nPoints
+      ? `${series.length} série(s), ${nPoints} point(s). ${summary}.`
+      : 'Aucune donnée pour les séries sélectionnées.';
+    document.getElementById('chart-data-body').innerHTML = rows.slice(0, 100).map(r =>
+      `<tr><td>${fmtDate(r.t)}</td><td>${esc(r.label)}</td><td>${esc(r.v)}</td><td>${esc(r.unit || '')}</td></tr>`
+    ).join('') || '<tr><td colspan="4">Aucune donnée sur la période sélectionnée.</td></tr>';
     document.getElementById('chart-meta').textContent = `(${document.getElementById('chartType').value})`;
   } catch (e) {
     showAlert('msg', e.message);
+    document.getElementById('chart-empty').textContent = 'Erreur de chargement des séries.';
+    document.getElementById('chart-data-body').innerHTML = '';
+    document.getElementById('tbody').innerHTML = `<tr><td colspan="3">${emptyStateHtml('Données indisponibles', e.message)}</td></tr>`;
   }
 }
 
@@ -179,6 +211,7 @@ function addCurrentSeries() {
     return;
   }
   selectedSeries.push(s);
+  announce(`Série ajoutée : ${label}.`);
   renderSeriesChips();
   loadSeriesData();
 }
