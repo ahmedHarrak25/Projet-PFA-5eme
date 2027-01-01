@@ -18,7 +18,6 @@ const API_BASE = (window.API_BASE_OVERRIDE) || `${window.location.origin}/api/v1
 const NAV_ITEMS = [
   { href: '/ui/index.html', label: 'Dashboard' },
   { href: '/ui/devices.html', label: 'Appareils' },
-  { href: '/ui/device-form.html', label: 'Ajouter un appareil' },
   { href: '/ui/monitoring.html', label: 'Monitoring' },
   { href: '/ui/alert-rules.html', label: 'Règles' },
   { href: '/ui/alerts.html', label: 'Alertes' },
@@ -27,7 +26,11 @@ const NAV_ITEMS = [
 function renderAppNav() {
   const mount = document.getElementById('app-nav');
   if (!mount) return;
-  const page = location.pathname.split('/').pop();
+  // Le formulaire d'appareil s'ouvre depuis le bouton « + Ajouter un appareil »
+  // de la page Appareils : dans la barre, c'est donc « Appareils » qui reste actif.
+  const page = location.pathname.split('/').pop() === 'device-form.html'
+    ? 'devices.html'
+    : location.pathname.split('/').pop();
   const items = page === 'users.html'
     ? [...NAV_ITEMS, { href: '/ui/users.html', label: 'Utilisateurs' }]
     : NAV_ITEMS;

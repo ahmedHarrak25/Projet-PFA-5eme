@@ -161,7 +161,9 @@ def decode_binary(raw: Any, spec: dict) -> tuple[list[dict[str, Any]], dict[str,
             raise DecodeError(f"Champ binaire hors limites: {name}")
         val = struct.unpack(fmt, data[offset: offset + size])[0]
         if "scale" in field and field["scale"] is not None:
-            val = float(val) * float(field["scale"])
+            # Arrondi à 12 chiffres significatifs : évite le bruit des flottants
+            # (ex. 23 * 0.1 = 2.3000000000000003 -> 2.3) sans perte de précision utile.
+            val = float(f"{float(val) * float(field['scale']):.12g}")
         values[name] = val
 
     # map to canonical using fields/constants
